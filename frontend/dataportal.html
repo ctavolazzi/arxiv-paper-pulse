@@ -1,0 +1,472 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Data Portal Explorer</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #f5f7fb;
+      --card-bg: #ffffff;
+      --border: #d8dee9;
+      --text: #1f2430;
+      --accent: #3b82f6;
+      --muted: #6b7280;
+    }
+    body {
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+    }
+    header {
+      padding: 1.5rem 2rem;
+      background: linear-gradient(120deg, #2563eb, #4f46e5);
+      color: #fff;
+      box-shadow: 0 2px 12px rgba(37, 99, 235, 0.25);
+    }
+    header h1 {
+      margin: 0 0 0.25rem 0;
+      font-size: 1.9rem;
+    }
+    header p {
+      margin: 0;
+      opacity: 0.85;
+      font-size: 0.95rem;
+    }
+    main {
+      padding: 2rem;
+      max-width: 1200px;
+      margin: 0 auto;
+    }
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 1rem;
+      margin-bottom: 1.5rem;
+      align-items: flex-end;
+    }
+    .control-group {
+      display: flex;
+      flex-direction: column;
+      min-width: 180px;
+    }
+    label {
+      font-size: 0.8rem;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 0.3rem;
+      letter-spacing: 0.05em;
+    }
+    input, select, button {
+      padding: 0.6rem 0.75rem;
+      border-radius: 0.5rem;
+      border: 1px solid var(--border);
+      background: var(--card-bg);
+      font-size: 0.95rem;
+      transition: border 0.2s ease, box-shadow 0.2s ease;
+    }
+    input:focus, select:focus {
+      outline: none;
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.12);
+    }
+    button {
+      background: var(--accent);
+      border: none;
+      color: #fff;
+      cursor: pointer;
+      font-weight: 600;
+      letter-spacing: 0.01em;
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+    }
+    button:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 6px 16px rgba(59, 130, 246, 0.25);
+    }
+    .summary-card {
+      background: var(--card-bg);
+      padding: 1.5rem;
+      border-radius: 1rem;
+      border: 1px solid var(--border);
+      box-shadow: 0 18px 40px rgba(15, 23, 42, 0.06);
+      margin-bottom: 1.75rem;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 1.5rem;
+    }
+    .summary-item h3 {
+      margin: 0;
+      font-size: 0.9rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+    }
+    .summary-item p {
+      margin: 0.35rem 0 0 0;
+      font-size: 1.35rem;
+      font-weight: 700;
+      color: var(--text);
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      background: var(--card-bg);
+      border-radius: 1rem;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      box-shadow: 0 16px 32px rgba(15, 23, 42, 0.05);
+    }
+    thead {
+      background: rgba(59, 130, 246, 0.08);
+    }
+    th, td {
+      padding: 0.8rem 1rem;
+      text-align: left;
+      vertical-align: top;
+      border-bottom: 1px solid rgba(229, 231, 235, 0.8);
+      font-size: 0.92rem;
+    }
+    th {
+      font-weight: 700;
+      color: var(--muted);
+      letter-spacing: 0.04em;
+    }
+    tbody tr:hover {
+      background: rgba(59, 130, 246, 0.07);
+    }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.25rem;
+      padding: 0.25rem 0.55rem;
+      border-radius: 999px;
+      background: rgba(59, 130, 246, 0.12);
+      color: #1d4ed8;
+      font-size: 0.75rem;
+      font-weight: 600;
+      margin-right: 0.35rem;
+      margin-bottom: 0.25rem;
+    }
+    .muted {
+      color: var(--muted);
+      font-size: 0.82rem;
+    }
+    .pagination {
+      margin-top: 1.25rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.9rem;
+    }
+    .pagination-controls {
+      display: flex;
+      gap: 0.75rem;
+      align-items: center;
+    }
+    .link-button {
+      background: transparent;
+      border: none;
+      color: var(--accent);
+      cursor: pointer;
+      padding: 0;
+      font-weight: 600;
+    }
+    .link-button:disabled {
+      color: var(--muted);
+      cursor: not-allowed;
+    }
+    @media (max-width: 800px) {
+      main {
+        padding: 1.5rem;
+      }
+      .controls {
+        flex-direction: column;
+        align-items: stretch;
+      }
+      .control-group {
+        width: 100%;
+      }
+      table, thead, tbody, th, td, tr {
+        display: block;
+      }
+      thead {
+        display: none;
+      }
+      tbody tr {
+        border-bottom: 1px solid rgba(229, 231, 235, 0.8);
+        padding: 1rem 0;
+      }
+      td {
+        padding: 0.35rem 0;
+      }
+      td::before {
+        content: attr(data-label);
+        display: block;
+        font-weight: 600;
+        color: var(--muted);
+        margin-bottom: 0.15rem;
+        text-transform: uppercase;
+        font-size: 0.7rem;
+        letter-spacing: 0.06em;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>UN-Style Data Portal Explorer</h1>
+    <p>Browse catalogued datasets, indicators, and auto-labeled records collected by ArXiv Paper Pulse.</p>
+  </header>
+  <main>
+    <section class="controls">
+      <div class="control-group">
+        <label for="indicator">Indicators</label>
+        <input id="indicator" type="text" placeholder="e.g. ai_papers_total, generated_articles_total">
+      </div>
+      <div class="control-group">
+        <label for="topic">Topics</label>
+        <input id="topic" type="text" placeholder="e.g. ai_research, generated_content">
+      </div>
+      <div class="control-group">
+        <label for="location">Locations</label>
+        <input id="location" type="text" placeholder="e.g. ARXIV_AI, BEEHIIV">
+      </div>
+      <div class="control-group">
+        <label for="years">Years</label>
+        <div style="display:flex; gap:0.5rem;">
+          <input id="start" type="number" placeholder="Start" style="flex:1;">
+          <input id="end" type="number" placeholder="End" style="flex:1;">
+        </div>
+      </div>
+      <button id="applyFilters">Apply Filters</button>
+    </section>
+
+    <section class="summary-card" id="summaryCard">
+      <div class="summary-item">
+        <h3>Total Records</h3>
+        <p id="totalRecords">—</p>
+        <span class="muted" id="pagesInfo"></span>
+      </div>
+      <div class="summary-item">
+        <h3>Indicators</h3>
+        <p id="summaryIndicators">—</p>
+        <span class="muted">Filtered indicator count</span>
+      </div>
+      <div class="summary-item">
+        <h3>Topic Coverage</h3>
+        <p id="summaryTopics">—</p>
+        <span class="muted">Distinct topics in view</span>
+      </div>
+      <div class="summary-item">
+        <h3>Last Updated</h3>
+        <p id="summaryUpdated">—</p>
+        <span class="muted">Snapshot timestamp</span>
+      </div>
+    </section>
+
+    <section>
+      <table id="dataTable">
+        <thead>
+          <tr>
+            <th>Title</th>
+            <th>Indicators</th>
+            <th>Topics</th>
+            <th>Location</th>
+            <th>Published</th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+      <div class="pagination">
+        <div class="pagination-controls">
+          <button class="link-button" id="prevPage">Prev</button>
+          <span class="muted" id="pageStatus">Page 1</span>
+          <button class="link-button" id="nextPage">Next</button>
+        </div>
+        <div class="muted">
+          Data served by <code>/api/v1/dataportal/data</code>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const state = {
+      pageSize: 20,
+      pageNumber: 1,
+      indicators: null,
+      topics: null,
+      locations: null,
+      start: null,
+      end: null,
+    };
+
+    const refs = {
+      tableBody: document.querySelector("#dataTable tbody"),
+      summaryIndicators: document.getElementById("summaryIndicators"),
+      summaryTopics: document.getElementById("summaryTopics"),
+      summaryUpdated: document.getElementById("summaryUpdated"),
+      totalRecords: document.getElementById("totalRecords"),
+      pagesInfo: document.getElementById("pagesInfo"),
+      pageStatus: document.getElementById("pageStatus"),
+      indicatorInput: document.getElementById("indicator"),
+      topicInput: document.getElementById("topic"),
+      locationInput: document.getElementById("location"),
+      startInput: document.getElementById("start"),
+      endInput: document.getElementById("end"),
+      applyButton: document.getElementById("applyFilters"),
+      prevButton: document.getElementById("prevPage"),
+      nextButton: document.getElementById("nextPage"),
+    };
+
+    async function fetchJSON(url) {
+      const resp = await fetch(url);
+      if (!resp.ok) {
+        throw new Error(`Request failed: ${resp.status}`);
+      }
+      return resp.json();
+    }
+
+    function buildURL() {
+      const params = new URLSearchParams();
+      params.set("pageSize", state.pageSize);
+      params.set("pageNumber", state.pageNumber);
+      if (state.indicators) params.set("indicators", state.indicators);
+      if (state.topics) params.set("topics", state.topics);
+      if (state.locations) params.set("locations", state.locations);
+      if (state.start) params.set("start", state.start);
+      if (state.end) params.set("end", state.end);
+      return `/api/v1/dataportal/data?${params.toString()}`;
+    }
+
+    function formatDate(input) {
+      if (!input) return "—";
+      const date = new Date(input);
+      if (Number.isNaN(date.getTime())) return input;
+      return date.toLocaleString();
+    }
+
+    function renderTable(data) {
+      refs.tableBody.innerHTML = "";
+      if (!data.length) {
+        const row = document.createElement("tr");
+        const cell = document.createElement("td");
+        cell.colSpan = 5;
+        cell.innerText = "No records found for the selected filters.";
+        row.appendChild(cell);
+        refs.tableBody.appendChild(row);
+        return;
+      }
+
+      data.forEach(item => {
+        const row = document.createElement("tr");
+
+        const title = document.createElement("td");
+        title.setAttribute("data-label", "Title");
+        title.innerHTML = `<strong>${item.title || "Untitled"}</strong><br><span class="muted">${item.dataset_id}</span>`;
+        row.appendChild(title);
+
+        const indicatorCell = document.createElement("td");
+        indicatorCell.setAttribute("data-label", "Indicators");
+        if (item.indicators && item.indicators.length) {
+          item.indicators.forEach(indicator => {
+            const badge = document.createElement("span");
+            badge.className = "badge";
+            badge.innerText = `${indicator.id} (${indicator.confidence ?? "—"})`;
+            indicatorCell.appendChild(badge);
+          });
+        } else {
+          indicatorCell.innerHTML = '<span class="muted">—</span>';
+        }
+        row.appendChild(indicatorCell);
+
+        const topicsCell = document.createElement("td");
+        topicsCell.setAttribute("data-label", "Topics");
+        if (item.topics && item.topics.length) {
+          item.topics.forEach(topic => {
+            const badge = document.createElement("span");
+            badge.className = "badge";
+            badge.innerText = topic;
+            topicsCell.appendChild(badge);
+          });
+        } else {
+          topicsCell.innerHTML = '<span class="muted">—</span>';
+        }
+        row.appendChild(topicsCell);
+
+        const locationCell = document.createElement("td");
+        locationCell.setAttribute("data-label", "Location");
+        locationCell.innerHTML = item.location_id
+          ? `<span class="badge">${item.location_id}</span>`
+          : '<span class="muted">—</span>';
+        row.appendChild(locationCell);
+
+        const publishedCell = document.createElement("td");
+        publishedCell.setAttribute("data-label", "Published");
+        publishedCell.innerText = formatDate(item.published_at);
+        row.appendChild(publishedCell);
+
+        refs.tableBody.appendChild(row);
+      });
+    }
+
+    async function refreshSummary() {
+      const params = new URLSearchParams();
+      if (state.indicators) params.set("indicators", state.indicators);
+      if (state.topics) params.set("topics", state.topics);
+      if (state.start) params.set("since", state.start);
+      const url = `/api/v1/dataportal/analytics/summary?${params.toString()}`;
+      const summary = await fetchJSON(url);
+      const indicatorSummary = summary.indicator_summary ?? [];
+      const topicSummary = summary.topic_summary ?? [];
+      refs.summaryIndicators.innerText = indicatorSummary.length || "0";
+      refs.summaryTopics.innerText = topicSummary.length || "0";
+      refs.summaryUpdated.innerText = summary.generated_at || "—";
+    }
+
+    async function refreshData() {
+      try {
+        const url = buildURL();
+        const payload = await fetchJSON(url);
+        renderTable(payload.data || []);
+        refs.totalRecords.innerText = payload.total;
+        refs.pagesInfo.innerText = `${payload.pages} total pages`;
+        refs.pageStatus.innerText = `Page ${payload.pageNumber}`;
+        refs.prevButton.disabled = payload.pageNumber <= 1;
+        refs.nextButton.disabled = payload.pageNumber >= payload.pages;
+        await refreshSummary();
+      } catch (error) {
+        console.error(error);
+        refs.tableBody.innerHTML = `<tr><td colspan="5">Failed to load dataportal content (${error.message}).</td></tr>`;
+      }
+    }
+
+    refs.applyButton.addEventListener("click", () => {
+      state.pageNumber = 1;
+      state.indicators = refs.indicatorInput.value.trim() || null;
+      state.topics = refs.topicInput.value.trim() || null;
+      state.locations = refs.locationInput.value.trim() || null;
+      state.start = refs.startInput.value.trim() || null;
+      state.end = refs.endInput.value.trim() || null;
+      refreshData();
+    });
+
+    refs.prevButton.addEventListener("click", () => {
+      if (state.pageNumber > 1) {
+        state.pageNumber -= 1;
+        refreshData();
+      }
+    });
+
+    refs.nextButton.addEventListener("click", () => {
+      state.pageNumber += 1;
+      refreshData();
+    });
+
+    refreshData();
+  </script>
+</body>
+</html>
+

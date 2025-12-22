@@ -1,599 +1,36 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="light">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>ArXiv Paper Pulse</title>
     <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>📄</text></svg>">
-    <style>
-        * {
-            margin: 0;
-            padding: 0;
-            box-sizing: border-box;
-        }
-
-        body {
-            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
-            background: #f8f9fa;
-            color: #202122;
-            line-height: 1.6;
-        }
-
-        .site-header {
-            background: #f8f9fa;
-            border-bottom: 1px solid #a7d7f9;
-            padding: 0.5em 0;
-            position: sticky;
-            top: 0;
-            z-index: 100;
-        }
-
-        .header-container {
-            max-width: 1200px;
-            margin: 0 auto;
-            padding: 0 1em;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-        }
-
-        .site-title {
-            font-size: 1.5em;
-            font-weight: normal;
-            color: #0645ad;
-            text-decoration: none;
-        }
-
-        .site-title:hover {
-            text-decoration: underline;
-        }
-
-        .nav-links {
-            display: flex;
-            gap: 1em;
-            list-style: none;
-        }
-
-        .nav-links a {
-            color: #0645ad;
-            text-decoration: none;
-            padding: 0.25em 0.5em;
-            cursor: pointer;
-        }
-
-        .nav-links a:hover {
-            text-decoration: underline;
-        }
-
-        .nav-links a.active {
-            font-weight: bold;
-        }
-
-        .main-container {
-            max-width: 1200px;
-            margin: 0 auto;
-            padding: 1em;
-            display: flex;
-            gap: 1em;
-        }
-
-        .sidebar {
-            width: 200px;
-            flex-shrink: 0;
-            background: #f8f9fa;
-            border: 1px solid #a7d7f9;
-            padding: 1em;
-            font-size: 0.875em;
-        }
-
-        .sidebar h3 {
-            font-size: 0.875em;
-            font-weight: bold;
-            margin-bottom: 0.5em;
-            color: #000;
-            border-bottom: 1px solid #a7d7f9;
-            padding-bottom: 0.25em;
-        }
-
-        .sidebar ul {
-            list-style: none;
-            margin-left: 1em;
-        }
-
-        .sidebar li {
-            margin-bottom: 0.25em;
-        }
-
-        .sidebar a {
-            color: #0645ad;
-            text-decoration: none;
-        }
-
-        .sidebar a:hover {
-            text-decoration: underline;
-        }
-
-        .sidebar a.active {
-            font-weight: bold;
-            color: #003d82;
-        }
-
-        .selected-papers-counter {
-            background: #0645ad;
-            color: white;
-            padding: 0.5em;
-            margin: 0.5em 0;
-            border-radius: 3px;
-            text-align: center;
-            font-weight: bold;
-        }
-
-        .selected-papers-counter.full {
-            background: #c62828;
-        }
-
-        .paper-actions {
-            margin-top: 0.5em;
-            display: flex;
-            gap: 0.5em;
-            flex-wrap: wrap;
-        }
-
-        .paper-actions .button {
-            padding: 0.35em 0.75em;
-            font-size: 0.875em;
-        }
-
-        .paper-selected {
-            background: #e6f2fa !important;
-            border-left-color: #2e7d32 !important;
-            border-left-width: 5px !important;
-        }
-
-        .search-header {
-            display: flex;
-            gap: 1em;
-            margin-bottom: 1em;
-            align-items: flex-end;
-        }
-
-        .search-header .form-group {
-            flex: 1;
-        }
-
-        .search-header .form-group input {
-            width: 100%;
-        }
-
-        .paper-detail-view {
-            border: 1px solid #a7d7f9;
-            padding: 1em;
-            margin: 1em 0;
-            background: #f8f9fa;
-        }
-
-        .paper-detail-title {
-            font-size: 1.3em;
-            font-weight: bold;
-            margin-bottom: 0.5em;
-            color: #000;
-        }
-
-        .paper-detail-meta {
-            color: #54595d;
-            font-size: 0.9em;
-            margin-bottom: 1em;
-            padding-bottom: 0.5em;
-            border-bottom: 1px solid #a7d7f9;
-        }
-
-        .paper-detail-abstract {
-            line-height: 1.6;
-            margin: 1em 0;
-        }
-
-        .badge {
-            background: #0645ad;
-            color: white;
-            padding: 0.2em 0.5em;
-            border-radius: 3px;
-            font-size: 0.8em;
-            display: inline-block;
-            margin-right: 0.5em;
-        }
-
-        .badge.selected {
-            background: #2e7d32;
-        }
-
-        .pdf-viewer-container {
-            margin: 1em 0;
-            border: 1px solid #a7d7f9;
-        }
-
-        .pdf-viewer-container iframe {
-            width: 100%;
-            height: 600px;
-            border: none;
-        }
-
-        .content-area {
-            flex: 1;
-            background: #fff;
-            border: 1px solid #a7d7f9;
-            padding: 1em 1.5em;
-            min-height: 500px;
-        }
-
-        .content-header {
-            border-bottom: 1px solid #a7d7f9;
-            margin-bottom: 1em;
-            padding-bottom: 0.5em;
-        }
-
-        .content-header h1 {
-            font-size: 1.8em;
-            font-weight: normal;
-            color: #000;
-            margin-bottom: 0.25em;
-        }
-
-        .content-header .subtitle {
-            color: #54595d;
-            font-size: 0.875em;
-        }
-
-        .section {
-            margin-bottom: 2em;
-        }
-
-        .section-title {
-            font-size: 1.2em;
-            font-weight: bold;
-            color: #000;
-            border-bottom: 1px solid #a7d7f9;
-            margin-bottom: 0.5em;
-            padding-bottom: 0.25em;
-        }
-
-        .form-table {
-            width: 100%;
-            border-collapse: collapse;
-            margin-bottom: 1em;
-        }
-
-        .form-table td {
-            padding: 0.5em;
-            vertical-align: top;
-        }
-
-        .form-table td:first-child {
-            width: 150px;
-            font-weight: bold;
-        }
-
-        .form-table input,
-        .form-table select {
-            width: 100%;
-            padding: 0.25em;
-            border: 1px solid #a7d7f9;
-            font-size: 1em;
-        }
-
-        .form-table input:focus,
-        .form-table select:focus {
-            outline: 1px solid #0645ad;
-            border-color: #0645ad;
-        }
-
-        .checkbox-group {
-            display: flex;
-            flex-direction: column;
-            gap: 0.25em;
-        }
-
-        .checkbox-item {
-            display: flex;
-            align-items: center;
-            gap: 0.25em;
-        }
-
-        .checkbox-item input[type="checkbox"] {
-            width: auto;
-        }
-
-        .button {
-            background: #f8f9fa;
-            border: 1px solid #a7d7f9;
-            color: #0645ad;
-            padding: 0.5em 1em;
-            cursor: pointer;
-            font-size: 1em;
-            text-decoration: none;
-            display: inline-block;
-        }
-
-        .button:hover {
-            background: #e6f2fa;
-            text-decoration: none;
-        }
-
-        .button-primary {
-            background: #0645ad;
-            color: #fff;
-            border-color: #0645ad;
-        }
-
-        .button-primary:hover {
-            background: #003d82;
-            color: #fff;
-        }
-
-        .button:disabled {
-            opacity: 0.5;
-            cursor: not-allowed;
-        }
-
-        .status-box {
-            background: #f8f9fa;
-            border: 1px solid #a7d7f9;
-            padding: 0.75em;
-            margin: 1em 0;
-            display: none;
-        }
-
-        .status-box.info {
-            background: #e6f2fa;
-            border-color: #a7d7f9;
-        }
-
-        .status-box.success {
-            background: #d5f4e6;
-            border-color: #2e7d32;
-        }
-
-        .status-box.error {
-            background: #fee2e2;
-            border-color: #c62828;
-        }
-
-        .paper-list {
-            list-style: none;
-        }
-
-        .paper-item {
-            border-bottom: 1px solid #a7d7f9;
-            padding: 1em 0;
-        }
-
-        .paper-item:last-child {
-            border-bottom: none;
-        }
-
-        .paper-title {
-            font-size: 1.1em;
-            font-weight: bold;
-            margin-bottom: 0.25em;
-        }
-
-        .paper-title a {
-            color: #0645ad;
-            text-decoration: none;
-        }
-
-        .paper-title a:hover {
-            text-decoration: underline;
-        }
-
-        .paper-meta {
-            color: #54595d;
-            font-size: 0.875em;
-            margin-bottom: 0.5em;
-        }
-
-        .paper-meta a {
-            color: #0645ad;
-            text-decoration: none;
-        }
-
-        .paper-meta a:hover {
-            text-decoration: underline;
-        }
-
-        .paper-summary {
-            margin-top: 0.5em;
-            line-height: 1.6;
-        }
-
-        .paper-summary pre {
-            background: #f8f9fa;
-            border: 1px solid #a7d7f9;
-            padding: 0.5em;
-            overflow-x: auto;
-            font-family: monospace;
-            font-size: 0.875em;
-        }
-
-        .briefing-content {
-            line-height: 1.8;
-            font-family: Georgia, serif;
-        }
-
-        .briefing-content h1,
-        .briefing-content h2,
-        .briefing-content h3 {
-            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-            margin-top: 1.5em;
-            margin-bottom: 0.5em;
-            color: #000;
-        }
-
-        .briefing-content h1 {
-            font-size: 1.8em;
-            border-bottom: 2px solid #a7d7f9;
-            padding-bottom: 0.25em;
-        }
-
-        .briefing-content h2 {
-            font-size: 1.5em;
-        }
-
-        .briefing-content h3 {
-            font-size: 1.2em;
-        }
-
-        .briefing-content code {
-            background: #f8f9fa;
-            border: 1px solid #a7d7f9;
-            padding: 0.125em 0.25em;
-            font-family: monospace;
-        }
-
-        .briefing-content pre {
-            background: #f8f9fa;
-            border: 1px solid #a7d7f9;
-            padding: 0.75em;
-            overflow-x: auto;
-        }
-
-        .tabs {
-            border-bottom: 1px solid #a7d7f9;
-            margin-bottom: 1em;
-            display: flex;
-            gap: 0;
-        }
-
-        .tab {
-            background: #f8f9fa;
-            border: 1px solid #a7d7f9;
-            border-bottom: none;
-            padding: 0.5em 1em;
-            cursor: pointer;
-            color: #0645ad;
-            text-decoration: none;
-            margin-right: 0.25em;
-            margin-bottom: -1px;
-        }
-
-        .tab:hover {
-            background: #e6f2fa;
-        }
-
-        .tab.active {
-            background: #fff;
-            border-bottom: 1px solid #fff;
-            font-weight: bold;
-        }
-
-        .tab-content {
-            display: none;
-        }
-
-        .tab-content.active {
-            display: block;
-        }
-
-        .loading {
-            text-align: center;
-            padding: 2em;
-            color: #54595d;
-        }
-
-        .empty {
-            text-align: center;
-            padding: 2em;
-            color: #54595d;
-        }
-
-        .info-box {
-            background: #f8f9fa;
-            border: 1px solid #a7d7f9;
-            padding: 1em;
-            margin: 1em 0;
-            font-size: 0.875em;
-        }
-
-        .info-box-title {
-            font-weight: bold;
-            margin-bottom: 0.5em;
-        }
-
-        .health-table {
-            width: 100%;
-            border-collapse: collapse;
-            margin: 1em 0;
-        }
-
-        .health-table th,
-        .health-table td {
-            border: 1px solid #a7d7f9;
-            padding: 0.5em;
-            text-align: left;
-        }
-
-        .health-table th {
-            background: #f8f9fa;
-            font-weight: bold;
-        }
-
-        .chat-messages {
-            background: #f8f9fa;
-            border: 1px solid #a7d7f9;
-            padding: 1em;
-            margin-bottom: 1em;
-            max-height: 400px;
-            overflow-y: auto;
-            min-height: 200px;
-        }
-
-        .chat-message {
-            margin-bottom: 1em;
-        }
-
-        .chat-message.user {
-            text-align: right;
-        }
-
-        .chat-message .message-bubble {
-            display: inline-block;
-            background: #fff;
-            border: 1px solid #a7d7f9;
-            padding: 0.5em 0.75em;
-            max-width: 70%;
-            border-radius: 0;
-        }
-
-        .chat-message.user .message-bubble {
-            background: #e6f2fa;
-        }
-
-        @media (max-width: 768px) {
-            .main-container {
-                flex-direction: column;
-            }
-
-            .sidebar {
-                width: 100%;
-            }
-        }
-    </style>
+    <link rel="stylesheet" href="/static/modern.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 </head>
 <body>
     <div class="site-header">
         <div class="header-container">
-            <a href="/" class="site-title" onclick="window.location.reload(); return false;">ArXiv Paper Pulse</a>
+            <a href="/" class="site-title" onclick="window.location.reload(); return false;">
+                <span style="font-size: 1.5rem;">📄</span> ArXiv Paper Pulse
+            </a>
             <ul class="nav-links">
-                <li><a href="/" onclick="window.location.reload(); return false;">Search</a></li>
+                <li><a href="/" onclick="showSearch(); return false;">Search</a></li>
                 <li><a href="#papers" onclick="switchTab('papers'); return false;">My Papers</a></li>
                 <li><a href="#briefing" onclick="switchTab('briefing'); return false;">Briefing</a></li>
                 <li><a href="#chat" onclick="switchTab('chat'); return false;">Chat</a></li>
                 <li><a href="#config" onclick="switchTab('config'); return false;">Config</a></li>
                 <li><a href="/docs" target="_blank">API Docs</a></li>
             </ul>
+            <button class="button" id="themeToggle" onclick="toggleTheme()" style="padding: 0.5rem; margin-left: 1rem;">
+                🌙
+            </button>
         </div>
     </div>
 
-    <div class="main-container">
+    <div class="app-layout">
         <div class="sidebar">
             <h3>Contents</h3>
             <ul>
@@ -636,29 +73,30 @@
         <div class="content-area">
             <!-- Main Search Interface -->
             <div class="content-header">
-                <h1>ArXiv Paper Pulse</h1>
+                <h1>Research Assistant</h1>
                 <div class="subtitle">Search and explore research papers with AI</div>
             </div>
 
             <!-- Search Bar - Front and Center -->
-            <div class="section" style="background: #f8f9fa; padding: 1.5em; margin-bottom: 1em; border: 2px solid #a7d7f9;">
+            <div class="search-section">
                 <div class="search-header">
                     <div class="form-group" style="flex: 4;">
-                        <input type="text" id="arxivSearchQuery" placeholder="Search arXiv: e.g., 'quantum computing', 'neural networks', or 'cat:cs.AI'" value="cat:cs.AI" style="font-size: 1.1em; padding: 0.6em;">
+                        <label style="display: block; margin-bottom: 0.5rem; font-weight: 500; color: var(--text-muted);">Search Query</label>
+                        <input type="text" id="arxivSearchQuery" placeholder="e.g., 'quantum computing', 'neural networks', or 'cat:cs.AI'" value="cat:cs.AI">
                     </div>
                     <div class="form-group" style="flex: 1;">
-                        <input type="number" id="arxivMaxResults" value="20" min="5" max="50" style="padding: 0.6em;">
+                        <label style="display: block; margin-bottom: 0.5rem; font-weight: 500; color: var(--text-muted);">Max Results</label>
+                        <input type="number" id="arxivMaxResults" value="20" min="5" max="50">
                     </div>
                     <div class="form-group">
-                        <button class="button button-primary" onclick="searchArxiv()" style="padding: 0.6em 1.5em; font-size: 1.05em;">Search</button>
+                        <button class="button button-primary" onclick="searchArxiv()">Search arXiv</button>
                     </div>
                 </div>
-                <div style="margin-top: 0.5em; font-size: 0.875em; color: #54595d;">
+                <div style="margin-top: 1rem; font-size: 0.875rem; color: var(--text-muted);">
                     <strong>Quick tips:</strong>
-                    <code>cat:cs.AI</code> (AI papers) •
-                    <code>cat:quant-ph</code> (quantum) •
-                    <code>transformer attention</code> (keywords) •
-                    <code>au:lastname</code> (author)
+                    <code style="background: var(--bg-body); padding: 0.2rem 0.4rem; border-radius: 4px;">cat:cs.AI</code> (AI papers) •
+                    <code style="background: var(--bg-body); padding: 0.2rem 0.4rem; border-radius: 4px;">cat:quant-ph</code> (quantum) •
+                    <code style="background: var(--bg-body); padding: 0.2rem 0.4rem; border-radius: 4px;">transformer</code> (keywords)
                 </div>
             </div>
 
@@ -666,11 +104,15 @@
 
             <!-- Search Results Area -->
             <div id="searchResults">
-                <div class="empty">Enter a search query above to find papers on arXiv</div>
+                <div class="empty" style="padding: 4rem 2rem; text-align: center; color: var(--text-muted);">
+                    <div style="font-size: 3rem; margin-bottom: 1rem; opacity: 0.5;">🔍</div>
+                    <div style="font-size: 1.2rem; font-weight: 500;">Start your research journey</div>
+                    <div style="margin-top: 0.5rem;">Enter a search query above to find papers on arXiv</div>
+                </div>
             </div>
 
-            <!-- Tabs for Other Features -->
-            <div class="tabs" style="margin-top: 2em;">
+            <!-- Tabs for Other Features (Hidden visually, used for JS state) -->
+            <div class="tabs" style="display: none;">
                 <a href="#" class="tab" onclick="switchTab('papers'); return false;">My Papers</a>
                 <a href="#" class="tab" onclick="switchTab('briefing'); return false;">Briefing</a>
                 <a href="#" class="tab" onclick="switchTab('analysis'); return false;">Analysis</a>
@@ -685,7 +127,7 @@
                     <table class="form-table">
                         <tr>
                             <td>Default Query</td>
-                            <td><input type="text" id="query" value="cat:cs.AI" style="width: 100%;"></td>
+                            <td><input type="text" id="query" value="cat:cs.AI"></td>
                         </tr>
                         <tr>
                             <td>Max Results</td>
@@ -770,7 +212,7 @@
                                 <li><strong>Chat:</strong> Once selected, click "Chat with Selected" to discuss them with AI</li>
                             </ol>
                         </div>
-                        <div style="text-align: center; margin-top: 2em;">
+                        <div style="text-align: center; margin-top: 2rem;">
                             <button class="button button-primary" onclick="showSearch(); document.getElementById('arxivSearchQuery').focus();">
                                 🔍 Go to Search
                             </button>
@@ -781,13 +223,20 @@
 
             <div id="briefingTab" class="tab-content">
                 <div id="briefingContent">
-                    <div class="loading">Loading briefing...</div>
+                    <div class="loading-container">
+                        <div class="spinner"></div>
+                        <div>Loading briefing...</div>
+                    </div>
                 </div>
             </div>
 
             <div id="analysisTab" class="tab-content">
                 <div id="analysisContent">
-                    <div class="loading">No analysis yet. Use "Multi-Paper Analysis" feature to compare papers.</div>
+                    <div class="loading-container">
+                        <div style="font-size: 3rem; margin-bottom: 1rem; opacity: 0.5;">📊</div>
+                        <div style="font-size: 1.2rem; font-weight: 500;">No Analysis Yet</div>
+                        <div style="margin-top: 0.5rem;">Select multiple papers and use the "Multi-Paper Analysis" feature to compare them.</div>
+                    </div>
                 </div>
             </div>
 
@@ -800,34 +249,50 @@
                             Ask questions about the papers. The chat session will be created automatically.
                         </div>
                         <div id="chatMessages" class="chat-messages">
-                            <div style="color: #54595d; text-align: center; padding: 2em;">
+                            <div style="color: var(--text-muted); text-align: center; padding: 2rem;">
                                 Chat messages will appear here
                             </div>
                         </div>
-                        <table class="form-table">
-                            <tr>
-                                <td>Your Question</td>
-                                <td>
-                                    <input type="text" id="chatInput" placeholder="Ask a question about the papers..." style="width: 100%;" onkeypress="handleChatKeypress(event)">
-                                </td>
-                                <td>
-                                    <button class="button button-primary" onclick="askChatQuestion()">Send</button>
-                                </td>
-                            </tr>
-                        </table>
+                        <div style="margin-top: 1rem; display: flex; gap: 1rem;">
+                            <input type="text" id="chatInput" placeholder="Ask a question about the papers..." onkeypress="handleChatKeypress(event)">
+                            <button class="button button-primary" onclick="askChatQuestion()">Send</button>
+                        </div>
                     </div>
                 </div>
             </div>
 
             <div id="healthTab" class="tab-content">
                 <div id="healthContent">
-                    <div class="loading">Loading health status...</div>
+                    <div class="loading-container">
+                        <div class="spinner"></div>
+                        <div>Checking system health...</div>
+                    </div>
                 </div>
             </div>
         </div>
     </div>
 
     <script>
+        // Theme Toggle Logic
+        function toggleTheme() {
+            const html = document.documentElement;
+            const currentTheme = html.getAttribute('data-theme');
+            const newTheme = currentTheme === 'light' ? 'dark' : 'light';
+            html.setAttribute('data-theme', newTheme);
+            localStorage.setItem('theme', newTheme);
+            
+            // Update button icon
+            const btn = document.getElementById('themeToggle');
+            btn.textContent = newTheme === 'light' ? '🌙' : '☀️';
+        }
+
+        // Initialize Theme
+        (function() {
+            const savedTheme = localStorage.getItem('theme') || 'light';
+            document.documentElement.setAttribute('data-theme', savedTheme);
+            // Button icon will be set on load below
+        })();
+
         // ==============================================
         // COMPREHENSIVE CONSOLE LOGGING GUIDE
         // ==============================================
@@ -1058,7 +523,7 @@
 
             // Check if papers are already summarized in the backend
             const messagesEl = document.getElementById('chatMessages');
-            messagesEl.innerHTML = '<div class="loading">Checking papers...</div>';
+            messagesEl.innerHTML = '<div class="loading-container"><div class="spinner"></div><div>Checking papers...</div></div>';
 
             try {
                 const response = await fetch(`${API_BASE}/api/papers`);
@@ -1385,7 +850,7 @@
                 return;
             }
 
-            contentEl.innerHTML = '<div class="loading">Loading papers...</div>';
+            contentEl.innerHTML = '<div class="loading-container"><div class="spinner"></div><div>Loading papers...</div></div>';
 
             try {
                 const response = await fetch(`${API_BASE}/api/papers`);
@@ -1439,7 +904,7 @@
 
         async function loadBriefing() {
             const contentEl = document.getElementById('briefingContent');
-            contentEl.innerHTML = '<div class="loading">Loading briefing...</div>';
+            contentEl.innerHTML = '<div class="loading-container"><div class="spinner"></div><div>Loading briefing...</div></div>';
 
             try {
                 const response = await fetch(`${API_BASE}/api/briefing`);
@@ -1469,7 +934,7 @@
 
         async function performMultiPaperAnalysis(papers) {
             const contentEl = document.getElementById('analysisContent');
-            contentEl.innerHTML = '<div class="loading">Performing multi-paper analysis...</div>';
+            contentEl.innerHTML = '<div class="loading-container"><div class="spinner"></div><div>Performing multi-paper analysis...</div></div>';
 
             try {
                 const useStructured = document.getElementById('useStructured').checked;
@@ -1523,7 +988,20 @@
 
             const contentEl = document.getElementById('searchResults');
             console.log('Search Results Element:', contentEl);
-            contentEl.innerHTML = '<div class="loading">Searching arXiv...</div>';
+            
+            // Use Skeleton Loader for search
+            let skeletonHTML = '<div class="section"><div class="section-title"><div class="skeleton skeleton-title"></div></div></div>';
+            for (let i = 0; i < 3; i++) {
+                skeletonHTML += `
+                    <div class="paper-item">
+                        <div class="skeleton skeleton-title"></div>
+                        <div class="skeleton skeleton-text"></div>
+                        <div class="skeleton skeleton-text" style="width: 80%"></div>
+                    </div>
+                `;
+            }
+            contentEl.innerHTML = skeletonHTML;
+            
             showStatus('Searching arXiv...', 'info');
 
             try {
@@ -1604,7 +1082,7 @@
             console.log('📦 Stored', displayedPapers.length, 'papers globally');
             console.log('Building HTML for', papers.length, 'papers...');
             let html = '<div class="section"><div class="section-title">Search Results</div></div>';
-            html += '<ul class="paper-list">';
+            html += '<div class="paper-list">'; // Changed from UL to DIV for better flex styling
 
             papers.forEach((paper, index) => {
                 console.log(`Paper ${index + 1}:`, {
@@ -1627,7 +1105,7 @@
                 console.log(`  - URL: ${url}`);
                 console.log(`  - Selected: ${isSelected}`);
 
-                html += `<li class="paper-item${selectedClass}">`;
+                html += `<div class="paper-item${selectedClass}">`;
                 html += `<div class="paper-title"><a href="${url}" target="_blank">${escapeHtml(paper.title)}</a> ${selectedBadge}</div>`;
                 html += `<div class="paper-meta">`;
                 html += `Published: ${paper.published || 'Unknown'} | `;
@@ -1661,10 +1139,10 @@
                 html += `<button class="button" onclick="summarizePaperByIndex(${index}); return false;">Get AI Summary</button>`;
 
                 html += '</div>';
-                html += '</li>';
+                html += '</div>';
             });
 
-            html += '</ul>';
+            html += '</div>';
 
             console.log('HTML length:', html.length);
             console.log('Setting innerHTML...');
@@ -1781,7 +1259,7 @@
             }
 
             const contentEl = document.getElementById('similarPapersContent');
-            contentEl.innerHTML = '<div class="loading">Finding similar papers...</div>';
+            contentEl.innerHTML = '<div class="loading-container"><div class="spinner"></div><div>Finding similar papers...</div></div>';
 
             try {
                 const papersResponse = await fetch(`${API_BASE}/api/papers`);
@@ -1914,7 +1392,7 @@
 
         async function loadHealth() {
             const contentEl = document.getElementById('healthContent');
-            contentEl.innerHTML = '<div class="loading">Loading health status...</div>';
+            contentEl.innerHTML = '<div class="loading-container"><div class="spinner"></div><div>Loading health status...</div></div>';
 
             try {
                 const response = await fetch(`${API_BASE}/health`);

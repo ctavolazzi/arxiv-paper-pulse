@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Nova Process - Unified Application</title>
+    <link rel="stylesheet" href="nova_app.css">
+</head>
+<body>
+    <!-- Header -->
+    <header class="app-header">
+        <div class="header-top">
+            <div class="logo-area">
+                <a href="#" class="logo" onclick="showModule('home')">Nova Process</a>
+                <span class="logo-subtitle">Unified AI Agent & Work Management System</span>
+            </div>
+
+            <div class="header-actions">
+                <div class="search-container">
+                    <input
+                        type="text"
+                        class="search-input"
+                        id="global-search"
+                        placeholder="Search Nova Process..."
+                        onkeyup="performSearch()"
+                    />
+                    <button class="search-button">🔍</button>
+                    <div class="search-results" id="search-results"></div>
+                </div>
+
+                <button class="header-button" onclick="showModule('debug')">
+                    🔍 Debug
+                </button>
+
+                <button class="header-button" onclick="showModule('settings')">
+                    ⚙️ Settings
+                </button>
+            </div>
+        </div>
+
+        <div class="header-nav">
+            <button class="nav-tab active" onclick="activateTab(this, 'home')">Home</button>
+            <button class="nav-tab" onclick="activateTab(this, 'bot')">Bot Demo</button>
+            <button class="nav-tab" onclick="activateTab(this, 'manager')">Work Manager</button>
+            <button class="nav-tab" onclick="activateTab(this, 'tests')">Test Suite</button>
+            <button class="nav-tab" onclick="activateTab(this, 'admin')">Admin Portal</button>
+            <button class="nav-tab" onclick="activateTab(this, 'docs')">Documentation</button>
+        </div>
+    </header>
+
+    <!-- Main Layout -->
+    <div class="app-layout">
+        <!-- Left Sidebar -->
+        <aside class="sidebar-left">
+            <div class="sidebar-section">
+                <h3 class="sidebar-title">Navigation</h3>
+                <ul class="sidebar-menu">
+                    <li class="sidebar-item">
+                        <a href="#" class="sidebar-link active" onclick="showModule('home')">🏠 Home</a>
+                    </li>
+                    <li class="sidebar-item">
+                        <a href="#" class="sidebar-link" onclick="showModule('bot')">🤖 Bot Class Demo</a>
+                    </li>
+                    <li class="sidebar-item">
+                        <a href="#" class="sidebar-link" onclick="showModule('manager')">📋 Work Effort Manager</a>
+                    </li>
+                    <li class="sidebar-item">
+                        <a href="#" class="sidebar-link" onclick="showModule('tests')">🧪 Test Suite</a>
+                    </li>
+                    <li class="sidebar-item">
+                        <a href="#" class="sidebar-link" onclick="showModule('admin')">⚙️ Admin Portal</a>
+                    </li>
+                </ul>
+            </div>
+
+            <div class="sidebar-section">
+                <h3 class="sidebar-title">Tools</h3>
+                <ul class="sidebar-menu">
+                    <li class="sidebar-item">
+                        <a href="#" class="sidebar-link" onclick="showModule('debug')">🔍 Debug Inspector</a>
+                    </li>
+                    <li class="sidebar-item">
+                        <a href="#" class="sidebar-link" onclick="exportAllData()">📥 Export Data</a>
+                    </li>
+                    <li class="sidebar-item">
+                        <a href="#" class="sidebar-link" onclick="importData()">📤 Import Data</a>
+                    </li>
+                </ul>
+            </div>
+
+            <div class="sidebar-section">
+                <h3 class="sidebar-title">Documentation</h3>
+                <ul class="sidebar-menu">
+                    <li class="sidebar-item">
+                        <a href="#" class="sidebar-link" onclick="showDocs('quick-start')">📖 Quick Start</a>
+                    </li>
+                    <li class="sidebar-item">
+                        <a href="#" class="sidebar-link" onclick="showDocs('bot-guide')">🤖 Bot Guide</a>
+                    </li>
+                    <li class="sidebar-item">
+                        <a href="#" class="sidebar-link" onclick="showDocs('manager-guide')">📋 Manager Guide</a>
+                    </li>
+                    <li class="sidebar-item">
+                        <a href="#" class="sidebar-link" onclick="showDocs('test-guide')">🧪 Testing Guide</a>
+                    </li>
+                </ul>
+            </div>
+        </aside>
+
+        <!-- Main Content -->
+        <main class="content-main">
+            <!-- Home Module -->
+            <div id="home" class="module active">
+                <h1 class="content-title">Nova Process</h1>
+                <p class="content-subtitle">
+                    A comprehensive AI agent and work management system with event-driven architecture,
+                    signal processing, and complete testing infrastructure.
+                </p>
+
+                <div class="feature-grid">
+                    <div class="feature-card" onclick="showModule('bot')">
+                        <div class="feature-icon">🤖</div>
+                        <div class="feature-title">Bot Class Demo</div>
+                        <div class="feature-description">
+                            Interactive AI agent with memory, context management, and thought journaling.
+                        </div>
+                    </div>
+
+                    <div class="feature-card" onclick="showModule('manager')">
+                        <div class="feature-icon">📋</div>
+                        <div class="feature-title">Work Effort Manager</div>
+                        <div class="feature-description">
+                            Jira-style ticket system with event loops, signals, and verification workflows.
+                        </div>
+                    </div>
+
+                    <div class="feature-card" onclick="showModule('tests')">
+                        <div class="feature-icon">🧪</div>
+                        <div class="feature-title">Test Suite</div>
+                        <div class="feature-description">
+                            Google Colab-style testing environment with expandable cells and real-time results.
+                        </div>
+                    </div>
+
+                    <div class="feature-card" onclick="showModule('admin')">
+                        <div class="feature-icon">⚙️</div>
+                        <div class="feature-title">Admin Portal</div>
+                        <div class="feature-description">
+                            Data visualization, export capabilities, and system management tools.
+                        </div>
+                    </div>
+
+                    <div class="feature-card" onclick="showModule('debug')">
+                        <div class="feature-icon">🔍</div>
+                        <div class="feature-title">Debug Inspector</div>
+                        <div class="feature-description">
+                            Real-time file system, storage, and API tracking with deep inspection tools.
+                        </div>
+                    </div>
+
+                    <div class="feature-card" onclick="showModule('docs')">
+                        <div class="feature-icon">📚</div>
+                        <div class="feature-title">Documentation</div>
+                        <div class="feature-description">
+                            Comprehensive guides, tutorials, and API documentation for all features.
+                        </div>
+                    </div>
+                </div>
+
+                <div class="module-card">
+                    <h2 class="card-title">Quick Start</h2>
+                    <p>Get started with Nova Process in three steps:</p>
+                    <ol style="margin: 1rem 0 1rem 2rem;">
+                        <li style="margin: 0.5rem 0;">
+                            <strong>Explore the Bot Demo</strong> - Try the AI agent interface
+                        </li>
+                        <li style="margin: 0.5rem 0;">
+                            <strong>Create Work Efforts</strong> - Use the Work Manager to organize tasks
+                        </li>
+                        <li style="margin: 0.5rem 0;">
+                            <strong>Run Tests</strong> - Verify everything works with the test suite
+                        </li>
+                    </ol>
+                    <button class="btn btn-primary" onclick="showModule('bot')">
+                        Get Started →
+                    </button>
+                </div>
+
+                <div class="notice-box">
+                    <strong>💡 Tip:</strong> Use the search bar above to quickly find any feature, command, or documentation.
+                    Try searching for "memory", "signals", or "tests".
+                </div>
+            </div>
+
+            <!-- Bot Demo Module -->
+            <div id="bot" class="module">
+                <h1 class="content-title">Bot Class Demo</h1>
+                <p class="content-subtitle">
+                    Interactive AI agent simulation with memory, context management, and action logging.
+                </p>
+                <iframe src="bot_demo.html" class="demo-frame"></iframe>
+            </div>
+
+            <!-- Work Manager Module -->
+            <div id="manager" class="module">
+                <h1 class="content-title">Work Effort Manager</h1>
+                <p class="content-subtitle">
+                    Jira-style project management with event-driven architecture and signal processing.
+                </p>
+                <iframe src="work_effort_manager.html" class="demo-frame"></iframe>
+            </div>
+
+            <!-- Test Suite Module -->
+            <div id="tests" class="module">
+                <h1 class="content-title">Interactive Test Suite</h1>
+                <p class="content-subtitle">
+                    Google Colab-style testing environment with 12 comprehensive tests.
+                </p>
+                <iframe src="test_suite.html" class="demo-frame"></iframe>
+            </div>
+
+            <!-- Admin Portal Module -->
+            <div id="admin" class="module">
+                <h1 class="content-title">Admin Portal</h1>
+                <p class="content-subtitle">
+                    Data visualization, branching work efforts, and export capabilities.
+                </p>
+                <iframe src="admin_portal.html" class="demo-frame"></iframe>
+            </div>
+
+            <!-- Debug Module -->
+            <div id="debug" class="module">
+                <h1 class="content-title">Debug Inspector</h1>
+                <p class="content-subtitle">
+                    Real-time tracking of file system, storage, and API operations.
+                </p>
+                <iframe src="bot_debug_panel.html" class="demo-frame"></iframe>
+            </div>
+
+            <!-- Documentation Module -->
+            <div id="docs" class="module">
+                <h1 class="content-title">Documentation</h1>
+                <p class="content-subtitle">
+                    Comprehensive guides and reference materials.
+                </p>
+
+                <div class="module-card">
+                    <h2 class="card-title">Available Documentation</h2>
+                    <ul style="list-style: none; padding: 0;">
+                        <li style="padding: 0.75rem 0; border-bottom: 1px solid var(--border);">
+                            <a href="README.md" target="_blank" style="color: var(--wiki-blue); text-decoration: none;">
+                                📖 <strong>Bot Demo Guide</strong> - Complete bot class documentation
+                            </a>
+                        </li>
+                        <li style="padding: 0.75rem 0; border-bottom: 1px solid var(--border);">
+                            <a href="WORK_EFFORT_MANAGER_README.md" target="_blank" style="color: var(--wiki-blue); text-decoration: none;">
+                                📋 <strong>Work Manager Guide</strong> - Event loops and signal processing
+                            </a>
+                        </li>
+                        <li style="padding: 0.75rem 0; border-bottom: 1px solid var(--border);">
+                            <a href="TEST_SUITE_README.md" target="_blank" style="color: var(--wiki-blue); text-decoration: none;">
+                                🧪 <strong>Testing Guide</strong> - Writing and running tests
+                            </a>
+                        </li>
+                        <li style="padding: 0.75rem 0;">
+                            <a href="QUICK_START.md" target="_blank" style="color: var(--wiki-blue); text-decoration: none;">
+                                🚀 <strong>Quick Start</strong> - Get up and running quickly
+                            </a>
+                        </li>
+                    </ul>
+                </div>
+            </div>
+
+            <!-- Settings Module -->
+            <div id="settings" class="module">
+                <h1 class="content-title">Settings</h1>
+                <p class="content-subtitle">Configure Nova Process preferences</p>
+
+                <div class="module-card">
+                    <h2 class="card-title">General Settings</h2>
+                    <table class="info-table">
+                        <tr>
+                            <td>Theme:</td>
+                            <td>
+                                <select class="btn" style="width: 200px;">
+                                    <option>Wikipedia (Light)</option>
+                                    <option>Dark Mode</option>
+                                    <option>High Contrast</option>
+                                </select>
+                            </td>
+                        </tr>
+                        <tr>
+                            <td>Language:</td>
+                            <td>
+                                <select class="btn" style="width: 200px;">
+                                    <option>English</option>
+                                </select>
+                            </td>
+                        </tr>
+                    </table>
+                </div>
+
+                <div class="module-card">
+                    <h2 class="card-title">Data Management</h2>
+                    <button class="btn" onclick="exportAllData()">📥 Export All Data</button>
+                    <button class="btn" onclick="importData()">📤 Import Data</button>
+                    <button class="btn" onclick="clearAllData()" style="margin-left: 1rem;">🗑️ Clear All Data</button>
+                </div>
+            </div>
+        </main>
+
+        <!-- Right Sidebar -->
+        <aside class="sidebar-right">
+            <div class="info-box">
+                <h3 class="info-box-title">System Status</h3>
+                <div class="status-indicator">
+                    <span class="status-dot"></span>
+                    <span>All Systems Operational</span>
+                </div>
+                <table class="info-table" style="margin-top: 1rem;">
+                    <tr>
+                        <td>Work Efforts:</td>
+                        <td id="stat-efforts">0</td>
+                    </tr>
+                    <tr>
+                        <td>Signals:</td>
+                        <td id="stat-signals">0</td>
+                    </tr>
+                    <tr>
+                        <td>Tests:</td>
+                        <td><span class="badge">12</span></td>
+                    </tr>
+                    <tr>
+                        <td>Storage:</td>
+                        <td id="stat-storage">0 KB</td>
+                    </tr>
+                </table>
+            </div>
+
+            <div class="info-box">
+                <h3 class="info-box-title">Quick Links</h3>
+                <ul class="toc">
+                    <li><a href="#" onclick="showModule('bot')">Bot Demo</a></li>
+                    <li><a href="#" onclick="showModule('manager')">Work Manager</a></li>
+                    <li><a href="#" onclick="showModule('tests')">Run Tests</a></li>
+                    <li><a href="#" onclick="showModule('debug')">Debug Tools</a></li>
+                </ul>
+            </div>
+
+            <div class="info-box">
+                <h3 class="info-box-title">Help & Support</h3>
+                <p style="font-size: 0.85rem; color: var(--text-secondary);">
+                    Need help? Check the documentation or use the search feature.
+                </p>
+                <button class="btn" style="width: 100%; margin-top: 0.5rem;" onclick="showModule('docs')">
+                    📚 View Docs
+                </button>
+            </div>
+        </aside>
+    </div>
+
+    <script src="nova_app.js"></script>
+</body>
+</html>
+

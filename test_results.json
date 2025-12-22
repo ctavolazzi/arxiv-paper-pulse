@@ -1,0 +1,32 @@
+[
+  {
+    "paper_id": "1706.03762",
+    "paper_name": "Attention Is All You Need (Transformers)",
+    "status": "success",
+    "article_path": "arxiv_paper_pulse/data/articles/article_1706.03762_20251101_215102.md",
+    "image_path": "arxiv_paper_pulse/data/generated_images/article_image_1706.03762_20251101_213003.png",
+    "duration_seconds": 114.234437,
+    "timestamp": "2025-11-01T21:49:54.595044",
+    "error": null
+  },
+  {
+    "paper_id": "1506.01497",
+    "paper_name": "Faster R-CNN",
+    "status": "success",
+    "article_path": "arxiv_paper_pulse/data/articles/article_1506.01497_20251101_215247.md",
+    "image_path": "arxiv_paper_pulse/data/generated_images/article_image_1506.01497_20251101_215247.png",
+    "duration_seconds": 102.084789,
+    "timestamp": "2025-11-01T21:51:48.830004",
+    "error": null
+  },
+  {
+    "paper_id": "1409.3215",
+    "paper_name": "Sequence to Sequence Learning",
+    "status": "success",
+    "article_path": "arxiv_paper_pulse/data/articles/article_1409.3215_20251101_215433.md",
+    "image_path": "arxiv_paper_pulse/data/generated_images/article_image_1409.3215_20251101_214858.png",
+    "duration_seconds": 106.816422,
+    "timestamp": "2025-11-01T21:53:30.915313",
+    "error": null
+  }
+]

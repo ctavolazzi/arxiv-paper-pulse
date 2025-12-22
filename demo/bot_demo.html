@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Bot Class - Interactive Demo</title>
+    <link rel="stylesheet" href="bot_demo.css">
+</head>
+<body>
+    <div class="wiki-container">
+        <!-- Header -->
+        <header class="wiki-header">
+            <div class="header-content">
+                <h1 class="wiki-logo">Bot Class Demo</h1>
+                <p class="wiki-tagline">Interactive demonstration of autonomous AI agent capabilities</p>
+            </div>
+        </header>
+
+        <!-- Navigation -->
+        <nav class="wiki-nav">
+            <ul>
+                <li><a href="#overview" class="nav-link active" data-section="overview">Overview</a></li>
+                <li><a href="#chat" class="nav-link" data-section="chat">Chat Interface</a></li>
+                <li><a href="#memory" class="nav-link" data-section="memory">Memory</a></li>
+                <li><a href="#thoughts" class="nav-link" data-section="thoughts">Thoughts</a></li>
+                <li><a href="#context" class="nav-link" data-section="context">Context</a></li>
+                <li><a href="#actions" class="nav-link" data-section="actions">Action Log</a></li>
+            </ul>
+        </nav>
+
+        <!-- Main Content -->
+        <main class="wiki-main">
+            <!-- Sidebar -->
+            <aside class="wiki-sidebar">
+                <div class="info-box">
+                    <h3>Bot Status</h3>
+                    <table class="info-table">
+                        <tr>
+                            <td><strong>Name:</strong></td>
+                            <td id="bot-name">DemoBot</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Role:</strong></td>
+                            <td id="bot-role">Assistant</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Status:</strong></td>
+                            <td><span class="status-badge online" id="bot-status">Online</span></td>
+                        </tr>
+                        <tr>
+                            <td><strong>Requests:</strong></td>
+                            <td id="bot-requests">0</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Thoughts:</strong></td>
+                            <td id="bot-thoughts">0</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Memory Items:</strong></td>
+                            <td id="bot-memory">0</td>
+                        </tr>
+                    </table>
+                </div>
+
+                <div class="info-box">
+                    <h3>Quick Actions</h3>
+                    <button class="btn btn-primary" onclick="clearAllData()">Clear All Data</button>
+                    <button class="btn btn-secondary" onclick="exportData()">Export Data</button>
+                    <button class="btn btn-secondary" onclick="showHelp()">Help</button>
+                </div>
+
+                <div class="info-box">
+                    <h3>Contents</h3>
+                    <ul class="toc">
+                        <li><a href="#overview">1 Overview</a></li>
+                        <li><a href="#chat">2 Chat Interface</a></li>
+                        <li><a href="#memory">3 Memory System</a></li>
+                        <li><a href="#thoughts">4 Thought Journal</a></li>
+                        <li><a href="#context">5 Context Manager</a></li>
+                        <li><a href="#actions">6 Action Log</a></li>
+                    </ul>
+                </div>
+            </aside>
+
+            <!-- Content Area -->
+            <article class="wiki-content">
+                <!-- Overview Section -->
+                <section id="overview" class="content-section active">
+                    <h2>Overview</h2>
+                    <p class="lead">
+                        The <strong>Bot class</strong> is an autonomous AI agent with memory, context awareness,
+                        thought journaling, and action logging capabilities. This interactive demo showcases
+                        its core features.
+                    </p>
+
+                    <div class="feature-grid">
+                        <div class="feature-card">
+                            <div class="feature-icon">💬</div>
+                            <h3>Chat Interface</h3>
+                            <p>Interact with the bot through natural language. Each request is logged and can be matched for efficiency.</p>
+                        </div>
+
+                        <div class="feature-card">
+                            <div class="feature-icon">🧠</div>
+                            <h3>Memory System</h3>
+                            <p>Store and retrieve information in internal (permanent) or external (modular) memory stores.</p>
+                        </div>
+
+                        <div class="feature-card">
+                            <div class="feature-icon">💭</div>
+                            <h3>Thought Journal</h3>
+                            <p>Track the bot's reasoning process with tagged, queryable thoughts that form chains.</p>
+                        </div>
+
+                        <div class="feature-card">
+                            <div class="feature-icon">📝</div>
+                            <h3>Context Manager</h3>
+                            <p>Persistent context file with automatic trimming, snapshots, and history retention.</p>
+                        </div>
+
+                        <div class="feature-card">
+                            <div class="feature-icon">📊</div>
+                            <h3>Action Logging</h3>
+                            <p>Complete audit trail of all bot actions with timestamps and metadata.</p>
+                        </div>
+
+                        <div class="feature-card">
+                            <div class="feature-icon">🔒</div>
+                            <h3>Safety Protocols</h3>
+                            <p>Workspace validation and permission checks for external resource access.</p>
+                        </div>
+                    </div>
+
+                    <div class="note-box">
+                        <strong>Note:</strong> This demo simulates bot behavior using local storage.
+                        In production, the bot uses SQLite databases and the Gemini API.
+                    </div>
+                </section>
+
+                <!-- Chat Section -->
+                <section id="chat" class="content-section">
+                    <h2>Chat Interface</h2>
+                    <p>Send messages to the bot and see its responses. The bot maintains conversation history and context.</p>
+
+                    <div class="chat-container">
+                        <div class="chat-messages" id="chat-messages">
+                            <div class="message bot-message">
+                                <div class="message-header">
+                                    <strong>DemoBot</strong>
+                                    <span class="timestamp" data-time="init">Just now</span>
+                                </div>
+                                <div class="message-content">
+                                    Hello! I'm DemoBot, an autonomous AI agent. I can help you understand how
+                                    my memory, thoughts, and context systems work. Try asking me something!
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="chat-input-container">
+                            <textarea
+                                id="chat-input"
+                                placeholder="Type your message here..."
+                                rows="3"
+                            ></textarea>
+                            <div class="chat-actions">
+                                <label class="checkbox-label">
+                                    <input type="checkbox" id="include-context" checked>
+                                    Include context in prompt
+                                </label>
+                                <button class="btn btn-primary" onclick="sendMessage()">Send Message</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="request-history">
+                        <h3>Request History</h3>
+                        <div id="request-list" class="list-container">
+                            <p class="empty-state">No requests yet. Send a message to get started!</p>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Memory Section -->
+                <section id="memory" class="content-section">
+                    <h2>Memory System</h2>
+                    <p>The bot has two types of memory: internal (permanent) and external (modular). Store and retrieve information here.</p>
+
+                    <div class="memory-panels">
+                        <div class="memory-panel">
+                            <h3>Internal Memory (Permanent)</h3>
+                            <div class="memory-form">
+                                <input type="text" id="internal-key" placeholder="Key (e.g., 'user_preference')">
+                                <textarea id="internal-value" placeholder="Value (JSON or text)" rows="3"></textarea>
+                                <div class="form-actions">
+                                    <button class="btn btn-primary" onclick="storeInternalMemory()">Store</button>
+                                    <button class="btn btn-secondary" onclick="retrieveInternalMemory()">Retrieve</button>
+                                </div>
+                            </div>
+                            <div id="internal-memory-list" class="memory-list">
+                                <p class="empty-state">No internal memory items yet.</p>
+                            </div>
+                        </div>
+
+                        <div class="memory-panel">
+                            <h3>External Memory (Modular)</h3>
+                            <div class="memory-form">
+                                <input type="text" id="external-key" placeholder="Key (e.g., 'session_data')">
+                                <textarea id="external-value" placeholder="Value (JSON or text)" rows="3"></textarea>
+                                <div class="form-actions">
+                                    <button class="btn btn-primary" onclick="storeExternalMemory()">Store</button>
+                                    <button class="btn btn-secondary" onclick="retrieveExternalMemory()">Retrieve</button>
+                                </div>
+                            </div>
+                            <div id="external-memory-list" class="memory-list">
+                                <p class="empty-state">No external memory items yet.</p>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Thoughts Section -->
+                <section id="thoughts" class="content-section">
+                    <h2>Thought Journal</h2>
+                    <p>Track the bot's internal reasoning with tagged thoughts. Thoughts can form chains representing decision paths.</p>
+
+                    <div class="thought-form">
+                        <h3>Record New Thought</h3>
+                        <select id="thought-type">
+                            <option value="reasoning">Reasoning</option>
+                            <option value="decision">Decision</option>
+                            <option value="planning">Planning</option>
+                            <option value="reflection">Reflection</option>
+                            <option value="observation">Observation</option>
+                        </select>
+                        <textarea id="thought-content" placeholder="Thought content..." rows="3"></textarea>
+                        <input type="text" id="thought-tags" placeholder="Tags (comma-separated)">
+                        <button class="btn btn-primary" onclick="recordThought()">Record Thought</button>
+                    </div>
+
+                    <div class="thought-filters">
+                        <h3>Filter Thoughts</h3>
+                        <select id="filter-type" onchange="filterThoughts()">
+                            <option value="">All Types</option>
+                            <option value="reasoning">Reasoning</option>
+                            <option value="decision">Decision</option>
+                            <option value="planning">Planning</option>
+                            <option value="reflection">Reflection</option>
+                            <option value="observation">Observation</option>
+                        </select>
+                        <input type="text" id="filter-tag" placeholder="Filter by tag" onkeyup="filterThoughts()">
+                    </div>
+
+                    <div id="thought-list" class="thought-timeline">
+                        <p class="empty-state">No thoughts recorded yet.</p>
+                    </div>
+                </section>
+
+                <!-- Context Section -->
+                <section id="context" class="content-section">
+                    <h2>Context Manager</h2>
+                    <p>The bot maintains a persistent context file (like a notepad) that's included in every prompt. Edit it below.</p>
+
+                    <div class="context-editor">
+                        <div class="context-header">
+                            <h3>Current Context</h3>
+                            <div class="context-meta">
+                                <span>Size: <strong id="context-size">0</strong> bytes</span>
+                                <span>Last Updated: <strong id="context-updated">Never</strong></span>
+                            </div>
+                        </div>
+                        <textarea id="context-content" rows="15" placeholder="# Current Context
+
+## Current Status
+- Status information here
+
+## Current Awareness
+- What the bot is currently aware of
+
+## Pending Items / Todos
+- Task 1
+- Task 2
+
+## Notes
+- Important notes
+"></textarea>
+                        <div class="context-actions">
+                            <button class="btn btn-primary" onclick="updateContext()">Update Context</button>
+                            <button class="btn btn-secondary" onclick="appendToContext()">Append</button>
+                            <button class="btn btn-secondary" onclick="saveContextSnapshot()">Save Snapshot</button>
+                            <button class="btn btn-secondary" onclick="viewContextHistory()">View History</button>
+                        </div>
+                    </div>
+
+                    <div id="context-history" class="context-history" style="display: none;">
+                        <h3>Context History</h3>
+                        <div id="context-snapshots" class="list-container"></div>
+                    </div>
+                </section>
+
+                <!-- Actions Section -->
+                <section id="actions" class="content-section">
+                    <h2>Action Log</h2>
+                    <p>Complete audit trail of all bot actions with timestamps and metadata.</p>
+
+                    <div class="action-filters">
+                        <select id="action-filter" onchange="filterActions()">
+                            <option value="">All Actions</option>
+                            <option value="api_call">API Calls</option>
+                            <option value="memory_write">Memory Writes</option>
+                            <option value="memory_read">Memory Reads</option>
+                            <option value="thought">Thoughts</option>
+                            <option value="context_update">Context Updates</option>
+                        </select>
+                        <input type="number" id="action-limit" value="50" min="10" max="200" onchange="filterActions()">
+                        <label>items</label>
+                    </div>
+
+                    <div id="action-log" class="action-log">
+                        <p class="empty-state">No actions logged yet.</p>
+                    </div>
+                </section>
+            </article>
+        </main>
+
+        <!-- Footer -->
+        <footer class="wiki-footer">
+            <div class="footer-content">
+                <p>Bot Class Interactive Demo • Part of the arxiv-paper-pulse project</p>
+                <p class="footer-meta">
+                    This demonstration uses simulated data. In production, the Bot class uses SQLite,
+                    file system operations, and the Gemini API.
+                </p>
+            </div>
+        </footer>
+    </div>
+
+    <!-- Modal for help -->
+    <div id="help-modal" class="modal">
+        <div class="modal-content">
+            <span class="close" onclick="closeHelp()">&times;</span>
+            <h2>Bot Class Demo - Help</h2>
+
+            <h3>How to Use</h3>
+            <ol>
+                <li><strong>Chat:</strong> Type messages in the chat interface to interact with the bot</li>
+                <li><strong>Memory:</strong> Store key-value pairs in internal or external memory</li>
+                <li><strong>Thoughts:</strong> Record and filter the bot's reasoning process</li>
+                <li><strong>Context:</strong> Edit the persistent context that's included in every prompt</li>
+                <li><strong>Actions:</strong> View the complete audit trail of bot operations</li>
+            </ol>
+
+            <h3>Features</h3>
+            <ul>
+                <li>All data persists in browser localStorage</li>
+                <li>Simulated API responses for demonstration</li>
+                <li>Real-time statistics in the sidebar</li>
+                <li>Export/import capability</li>
+            </ul>
+
+            <button class="btn btn-primary" onclick="closeHelp()">Got it!</button>
+        </div>
+    </div>
+
+    <script src="bot_demo.js"></script>
+</body>
+</html>
+

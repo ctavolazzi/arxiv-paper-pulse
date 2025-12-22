@@ -16,6 +16,8 @@ GAME_OUTPUT_DIR = "arxiv_paper_pulse/data/self_generated_games"
 ARTICLE_OUTPUT_DIR = "arxiv_paper_pulse/data/articles"
 BOT_WORKING_DIR = "arxiv_paper_pulse/data/bots"
 BEEHIIV_DATA_DIR = "arxiv_paper_pulse/data/beehiiv"
+DATAPORTAL_DATA_DIR = os.getenv("DATAPORTAL_DATA_DIR", "arxiv_paper_pulse/data/dataportal")
+DATAPORTAL_DB_PATH = os.getenv("DATAPORTAL_DB_PATH", os.path.join(DATAPORTAL_DATA_DIR, "dataportal.db"))
 BEEHIIV_POLL_INTERVAL = int(os.getenv("BEEHIIV_POLL_INTERVAL", "3600"))  # Default: 1 hour
 BEEHIIV_AUTO_POLL = os.getenv("BEEHIIV_AUTO_POLL", "false").lower() == "true"
 BEEHIIV_FEEDS = os.getenv("BEEHIIV_FEEDS", "").split(",") if os.getenv("BEEHIIV_FEEDS") else []  # Comma-separated feed URLs

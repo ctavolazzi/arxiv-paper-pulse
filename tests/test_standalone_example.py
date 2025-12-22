@@ -171,3 +171,7 @@ class TestStandaloneExampleCompleteness:
         assert EXAMPLE_DIR.exists(), "Example output directory should exist"
         assert example_image.parent == EXAMPLE_DIR, "Image should be in example_output directory"
 
+
+
+
+

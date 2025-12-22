@@ -1,7 +1,10 @@
-from fastapi import FastAPI, HTTPException, BackgroundTasks
+import csv
+import io
+import xml.etree.ElementTree as ET
+from fastapi import FastAPI, HTTPException, BackgroundTasks, Request, Query
 from fastapi.staticfiles import StaticFiles
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, StreamingResponse
+from fastapi.responses import FileResponse, StreamingResponse, Response
 from pathlib import Path
 import json
 import asyncio
@@ -20,6 +23,15 @@ from .article_generator import generate_article
 from .beehiiv_reader import BeehiivReader, get_stored_articles
 from pydantic import BaseModel
 from typing import List, Optional
+from .dataportal import (
+    ingest_all,
+    fetch_topics,
+    fetch_indicators,
+    fetch_locations,
+    fetch_sources,
+    fetch_data,
+    summarize_dataportal,
+)
 
 app = FastAPI(title="ArXiv Paper Pulse API")
 
@@ -42,6 +54,153 @@ summarizer_cache = {}
 # Beehiiv polling state
 _beehiiv_polling_active = False
 _beehiiv_polling_thread = None
+
+
+def _parse_code_list(value):
+    if value is None:
+        return None
+    if isinstance(value, (list, tuple)):
+        aggregate = []
+        for item in value:
+            aggregate.extend(_parse_code_list(item) or [])
+        return aggregate or None
+    text = str(value).strip()
+    if not text or text.lower() == "all":
+        return None
+    return [part.strip() for part in text.split(",") if part.strip()]
+
+
+def _build_page_link(request: Request, page_number: int) -> str:
+    params = dict(request.query_params)
+    params["pageNumber"] = str(page_number)
+    return str(request.url.replace_query_params(**params))
+
+
+def _records_to_csv(records: List[dict]) -> str:
+    buffer = io.StringIO()
+    writer = csv.writer(buffer, delimiter="|")
+    writer.writerow(
+        [
+            "id",
+            "dataset_id",
+            "location_id",
+            "indicator_ids",
+            "topic_ids",
+            "title",
+            "summary",
+            "published_at",
+            "external_id",
+        ]
+    )
+    for record in records:
+        writer.writerow(
+            [
+                record.get("id"),
+                record.get("dataset_id"),
+                record.get("location_id"),
+                ",".join(item["id"] for item in record.get("indicators", [])),
+                ",".join(record.get("topics", [])),
+                record.get("title", ""),
+                record.get("summary", ""),
+                record.get("published_at", ""),
+                record.get("external_id", ""),
+            ]
+        )
+    return buffer.getvalue()
+
+
+def _records_to_xml(records: List[dict]) -> str:
+    root = ET.Element("DataSet")
+    for record in records:
+        record_el = ET.SubElement(root, "Record")
+        for key in (
+            "id",
+            "dataset_id",
+            "location_id",
+            "title",
+            "summary",
+            "published_at",
+            "external_id",
+            "content_path",
+        ):
+            value = record.get(key)
+            if value is not None:
+                element = ET.SubElement(record_el, key)
+                element.text = str(value)
+        indicators_el = ET.SubElement(record_el, "Indicators")
+        for indicator in record.get("indicators", []):
+            indicator_el = ET.SubElement(indicators_el, "Indicator")
+            indicator_el.set("id", indicator["id"])
+            indicator_el.set("confidence", str(indicator["confidence"]))
+        topics_el = ET.SubElement(record_el, "Topics")
+        for topic in record.get("topics", []):
+            topic_el = ET.SubElement(topics_el, "Topic")
+            topic_el.text = topic
+    xml_bytes = ET.tostring(root, encoding="utf-8")
+    return xml_bytes.decode("utf-8")
+
+
+def _build_dataportal_output(
+    request: Request,
+    indicators: Optional[str] = None,
+    topics: Optional[str] = None,
+    locations: Optional[str] = None,
+    start: Optional[str] = None,
+    end: Optional[str] = None,
+    page_size: Optional[int] = None,
+    page_number: Optional[int] = None,
+    sort: Optional[str] = None,
+    output_format: str = "json",
+):
+    indicator_list = _parse_code_list(indicators)
+    topic_list = _parse_code_list(topics)
+    location_list = _parse_code_list(locations)
+
+    try:
+        start_year = int(start) if start is not None else None
+    except ValueError:
+        raise HTTPException(status_code=400, detail="start must be an integer year")
+    try:
+        end_year = int(end) if end is not None else None
+    except ValueError:
+        raise HTTPException(status_code=400, detail="end must be an integer year")
+
+    result = fetch_data(
+        indicator_ids=indicator_list,
+        topic_ids=topic_list,
+        location_ids=location_list,
+        start_year=start_year,
+        end_year=end_year,
+        page_size=page_size,
+        page_number=page_number,
+        sort=sort,
+    )
+
+    payload = {
+        "pageNumber": result["page_number"],
+        "pageSize": result["page_size"],
+        "pages": result["pages"],
+        "total": result["total"],
+        "previousPage": None,
+        "nextPage": None,
+        "data": result["data"],
+    }
+
+    if result["page_number"] > 1 and result["pages"] > 0:
+        payload["previousPage"] = _build_page_link(request, result["page_number"] - 1)
+    if result["page_number"] < result["pages"]:
+        payload["nextPage"] = _build_page_link(request, result["page_number"] + 1)
+
+    fmt = (output_format or "json").lower()
+    if fmt == "csv":
+        csv_content = _records_to_csv(result["data"])
+        return Response(content=csv_content, media_type="text/csv")
+    if fmt == "xml":
+        xml_content = _records_to_xml(result["data"])
+        return Response(content=xml_content, media_type="application/xml")
+    if fmt != "json":
+        raise HTTPException(status_code=406, detail="Requested output format not allowed")
+    return payload
 
 def _poll_beehiiv_feeds():
     """Background function to poll Beehiiv feeds periodically."""
@@ -102,6 +261,24 @@ async def root():
     if index_file.exists():
         return FileResponse(str(index_file))
     return {"message": "ArXiv Paper Pulse API", "docs": "/docs"}
+
+
+@app.get("/dataportal")
+async def dataportal_page():
+    """Serve stylized dataportal explorer."""
+    html_file = frontend_dir / "dataportal.html"
+    if html_file.exists():
+        return FileResponse(str(html_file))
+    raise HTTPException(status_code=404, detail="dataportal.html not found")
+
+
+@app.get("/api-console")
+async def api_console_page():
+    """Serve API explorer console."""
+    html_file = frontend_dir / "api_console.html"
+    if html_file.exists():
+        return FileResponse(str(html_file))
+    raise HTTPException(status_code=404, detail="api_console.html not found")
 
 @app.get("/health")
 async def health():
@@ -472,6 +649,131 @@ async def get_article(article_name: str):
         return FileResponse(str(article_path), media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document")
     else:
         raise HTTPException(status_code=400, detail="Unsupported file format")
+
+
+# Data Portal API
+@app.post("/api/v1/dataportal/ingest")
+async def dataportal_ingest(refresh: bool = False):
+    """
+    Trigger dataportal ingestion pipeline.
+
+    Args:
+        refresh: If True, clears existing dataportal tables before ingesting.
+    """
+    try:
+        counts = ingest_all(refresh=refresh)
+        return {"status": "success", "datasets": counts}
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"Ingestion failed: {exc}")
+
+
+@app.get("/api/v1/dataportal/topics")
+async def dataportal_topics(codes: Optional[str] = Query(None), sort: Optional[str] = Query(None)):
+    topic_ids = _parse_code_list(codes)
+    topics = fetch_topics(sort=sort, topic_ids=topic_ids)
+    return {"total": len(topics), "data": topics}
+
+
+@app.get("/api/v1/dataportal/indicators")
+async def dataportal_indicators(
+    codes: Optional[str] = Query(None),
+    topics: Optional[str] = Query(None),
+    sort: Optional[str] = Query(None),
+):
+    indicator_ids = _parse_code_list(codes)
+    topic_ids = _parse_code_list(topics)
+    indicators = fetch_indicators(sort=sort, indicator_ids=indicator_ids, topic_ids=topic_ids)
+    return {"total": len(indicators), "data": indicators}
+
+
+@app.get("/api/v1/dataportal/locations")
+async def dataportal_locations(codes: Optional[str] = Query(None), sort: Optional[str] = Query(None)):
+    location_ids = _parse_code_list(codes)
+    locations = fetch_locations(sort=sort, location_ids=location_ids)
+    return {"total": len(locations), "data": locations}
+
+
+@app.get("/api/v1/dataportal/sources")
+async def dataportal_sources(sort: Optional[str] = Query(None)):
+    sources = fetch_sources(sort=sort)
+    return {"total": len(sources), "data": sources}
+
+
+@app.get("/api/v1/dataportal/analytics/summary")
+async def dataportal_summary(
+    indicators: Optional[str] = Query(None),
+    topics: Optional[str] = Query(None),
+    since: Optional[str] = Query(None),
+    save: bool = Query(False, alias="save"),
+):
+    indicator_ids = _parse_code_list(indicators)
+    topic_ids = _parse_code_list(topics)
+    try:
+        since_year = int(since) if since is not None else None
+    except ValueError:
+        raise HTTPException(status_code=400, detail="since must be an integer year")
+    summary = summarize_dataportal(
+        indicator_ids=indicator_ids,
+        topic_ids=topic_ids,
+        since_year=since_year,
+        save_snapshot=save,
+    )
+    return summary
+
+
+@app.get("/api/v1/dataportal/data")
+async def dataportal_data(
+    request: Request,
+    indicators: Optional[str] = Query(None),
+    topics: Optional[str] = Query(None),
+    locations: Optional[str] = Query(None),
+    start: Optional[str] = Query(None),
+    end: Optional[str] = Query(None),
+    page_size: Optional[int] = Query(None, alias="pageSize"),
+    page_number: Optional[int] = Query(None, alias="pageNumber"),
+    output_format: str = Query("json", alias="format"),
+    sort: Optional[str] = Query(None),
+):
+    return _build_dataportal_output(
+        request,
+        indicators=indicators,
+        topics=topics,
+        locations=locations,
+        start=start,
+        end=end,
+        page_size=page_size,
+        page_number=page_number,
+        sort=sort,
+        output_format=output_format,
+    )
+
+
+@app.get("/api/v1/dataportal/data/indicators/{indicator_codes}/locations/{location_codes}/start/{start_year}/end/{end_year}")
+async def dataportal_data_path(
+    request: Request,
+    indicator_codes: str,
+    location_codes: str,
+    start_year: int,
+    end_year: int,
+    page_size: Optional[int] = Query(None, alias="pageSize"),
+    page_number: Optional[int] = Query(None, alias="pageNumber"),
+    output_format: str = Query("json", alias="format"),
+    sort: Optional[str] = Query(None),
+):
+    indicators = None if indicator_codes.lower() == "all" else indicator_codes
+    locations = None if location_codes.lower() == "all" else location_codes
+    return _build_dataportal_output(
+        request,
+        indicators=indicators,
+        topics=None,
+        locations=locations,
+        start=str(start_year),
+        end=str(end_year),
+        page_size=page_size,
+        page_number=page_number,
+        sort=sort,
+        output_format=output_format,
+    )
 
 
 # Beehiiv RSS Feed Endpoints

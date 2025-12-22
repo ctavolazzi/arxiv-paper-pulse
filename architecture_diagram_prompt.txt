@@ -1,0 +1,40 @@
+Create a minimal technical architecture diagram showing the ArXiv Paper Pulse application architecture. Use a flat style with high contrast, simple geometric shapes, and clear directional connectors. Avoid photorealistic backgrounds and dense embedded text.
+
+The diagram should show:
+
+TOP LAYER - User Interfaces:
+- Web Frontend (HTML/JS) - left side
+- REST API (FastAPI) - center
+- CLI Interface - right side
+
+MIDDLE LAYER - Core Processing Modules (arranged horizontally):
+- ArxivSummarizer (core.py) - main summarization engine, connects to Gemini API
+- DocumentProcessor (documents.py) - PDF processing, connects to File API
+- ImageGenerator (image_generator.py) - image generation, connects to Gemini Image API
+- PaperEmbeddings (embeddings.py) - semantic search, connects to Gemini Embeddings
+- BatchProcessor (batch_processor.py) - async batch processing
+- ChatSession (chat.py) - interactive conversations
+- ArticleGenerator (article_generator.py) - article creation
+- BeehiivReader (beehiiv_reader.py) - RSS feed integration
+
+BOTTOM LAYER - External Services & Data Storage:
+- Google Gemini API (large box on left) - with connections to: Generate Content, File API, Image Generation, Embeddings, Batch API, Context Caching
+- arXiv API (box on right) - paper fetching
+- Data Storage (box in center) - showing: summaries/, raw/, briefings/, images/, articles/, beehiiv/
+
+CONNECTIONS:
+- User Interfaces → Core Modules (downward arrows)
+- Core Modules → External Services (downward arrows)
+- ArxivSummarizer → Gemini API (thick connection)
+- DocumentProcessor → File API (thick connection)
+- ImageGenerator → Gemini Image API (thick connection)
+- All modules → Data Storage (downward arrows)
+
+STYLING:
+- Use simple rectangles for components
+- Use arrows for data flow
+- Use different colors for different layers (e.g., blue for UI, green for core, orange for external)
+- High contrast background (white or light gray)
+- Minimal text labels (component names only)
+- Clean, professional appearance suitable for technical documentation
+

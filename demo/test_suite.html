@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Nova Process - Interactive Test Suite</title>
+    <link rel="stylesheet" href="test_suite.css">
+</head>
+<body>
+    <div class="test-container">
+        <!-- Header -->
+        <header class="test-header">
+            <div class="header-left">
+                <h1>🧪 Nova Process Test Suite</h1>
+                <span class="header-subtitle">Interactive Testing Environment</span>
+            </div>
+            <div class="header-right">
+                <div class="test-stats">
+                    <span class="stat stat-pass" id="pass-count">0 Passed</span>
+                    <span class="stat stat-fail" id="fail-count">0 Failed</span>
+                    <span class="stat stat-time" id="total-time">0ms</span>
+                </div>
+                <button class="btn btn-run-all" onclick="runAllTests()">
+                    ▶️ Run All Tests
+                </button>
+            </div>
+        </header>
+
+        <!-- Main Content -->
+        <div class="test-main">
+            <!-- Sidebar -->
+            <aside class="test-sidebar">
+                <div class="sidebar-section">
+                    <h3>Test Suites</h3>
+                    <div class="suite-list" id="suite-list"></div>
+                </div>
+
+                <div class="sidebar-section">
+                    <h3>Coverage</h3>
+                    <div class="coverage-summary">
+                        <div class="coverage-bar">
+                            <div class="coverage-fill" id="coverage-fill" style="width: 0%"></div>
+                        </div>
+                        <div class="coverage-text" id="coverage-text">0% Coverage</div>
+                    </div>
+                </div>
+
+                <div class="sidebar-section">
+                    <h3>Quick Actions</h3>
+                    <button class="sidebar-btn" onclick="runFailedTests()">🔄 Re-run Failed</button>
+                    <button class="sidebar-btn" onclick="clearTestResults()">🗑️ Clear Results</button>
+                    <button class="sidebar-btn" onclick="exportTestReport()">📊 Export Report</button>
+                </div>
+            </aside>
+
+            <!-- Test Cells Area -->
+            <main class="test-cells">
+                <div class="welcome-message" id="welcome-message">
+                    <h2>👋 Welcome to the Interactive Test Suite</h2>
+                    <p>Click "Run All Tests" to execute the entire test suite, or run individual test suites below.</p>
+                    <p>Tests are organized like Google Colab cells - expand to see details, console output, and assertions.</p>
+                </div>
+
+                <!-- Test suites will be dynamically inserted here -->
+                <div id="test-suites-container"></div>
+            </main>
+        </div>
+
+        <!-- Console Panel (collapsible) -->
+        <div class="console-panel" id="console-panel">
+            <div class="console-header" onclick="toggleConsole()">
+                <span>📟 Test Console</span>
+                <button class="console-toggle">▼</button>
+            </div>
+            <div class="console-content" id="console-content">
+                <div class="console-log" id="console-log"></div>
+            </div>
+        </div>
+    </div>
+
+    <script src="test_suite.js"></script>
+</body>
+</html>
+

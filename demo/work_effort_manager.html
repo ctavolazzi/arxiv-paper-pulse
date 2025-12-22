@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Nova Process - Work Effort Manager</title>
+    <link rel="stylesheet" href="work_effort_manager.css">
+</head>
+<body>
+    <div class="app-container">
+        <!-- Header -->
+        <header class="app-header">
+            <div class="header-left">
+                <h1 class="app-logo">⚡ Nova Process</h1>
+                <span class="app-tagline">Work Effort Management System</span>
+            </div>
+            <div class="header-right">
+                <div class="signal-indicator" id="signal-indicator">
+                    <span class="signal-dot"></span>
+                    <span id="signal-status">Idle</span>
+                </div>
+                <button class="btn btn-secondary" onclick="exportAllToMarkdown()">
+                    📄 Export to .md
+                </button>
+                <button class="btn btn-secondary" onclick="importFromMarkdown()">
+                    📥 Import .md
+                </button>
+            </div>
+        </header>
+
+        <!-- Main Layout -->
+        <div class="main-layout">
+            <!-- Sidebar Navigation -->
+            <aside class="sidebar">
+                <nav class="nav-menu">
+                    <a href="#" class="nav-item active" data-view="board" onclick="switchView('board')">
+                        <span class="nav-icon">📋</span>
+                        <span class="nav-label">Board</span>
+                    </a>
+                    <a href="#" class="nav-item" data-view="list" onclick="switchView('list')">
+                        <span class="nav-icon">📝</span>
+                        <span class="nav-label">List View</span>
+                    </a>
+                    <a href="#" class="nav-item" data-view="timeline" onclick="switchView('timeline')">
+                        <span class="nav-icon">📅</span>
+                        <span class="nav-label">Timeline</span>
+                    </a>
+                    <a href="#" class="nav-item" data-view="events" onclick="switchView('events')">
+                        <span class="nav-icon">🔔</span>
+                        <span class="nav-label">Event Log</span>
+                        <span class="badge" id="event-count">0</span>
+                    </a>
+                    <a href="#" class="nav-item" data-view="signals" onclick="switchView('signals')">
+                        <span class="nav-icon">📡</span>
+                        <span class="nav-label">Signal Flow</span>
+                    </a>
+                </nav>
+
+                <div class="sidebar-stats">
+                    <h3>Statistics</h3>
+                    <div class="stat-item">
+                        <span class="stat-label">Total Efforts:</span>
+                        <span class="stat-value" id="total-efforts">0</span>
+                    </div>
+                    <div class="stat-item">
+                        <span class="stat-label">In Progress:</span>
+                        <span class="stat-value" id="in-progress">0</span>
+                    </div>
+                    <div class="stat-item">
+                        <span class="stat-label">Pending Signals:</span>
+                        <span class="stat-value" id="pending-signals">0</span>
+                    </div>
+                    <div class="stat-item">
+                        <span class="stat-label">Completed:</span>
+                        <span class="stat-value" id="completed">0</span>
+                    </div>
+                </div>
+
+                <button class="btn btn-primary create-btn" onclick="openCreateModal()">
+                    ➕ New Work Effort
+                </button>
+            </aside>
+
+            <!-- Main Content Area -->
+            <main class="main-content">
+                <!-- Kanban Board View -->
+                <div id="board-view" class="view-container active">
+                    <div class="view-header">
+                        <h2>Work Effort Board</h2>
+                        <div class="view-actions">
+                            <input type="text" placeholder="Search..." id="search-input" onkeyup="filterBoard()">
+                            <select id="filter-select" onchange="filterBoard()">
+                                <option value="">All Priorities</option>
+                                <option value="critical">Critical</option>
+                                <option value="high">High</option>
+                                <option value="medium">Medium</option>
+                                <option value="low">Low</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="kanban-board">
+                        <div class="kanban-column" data-status="backlog">
+                            <div class="column-header">
+                                <h3>📥 Backlog</h3>
+                                <span class="count" id="backlog-count">0</span>
+                            </div>
+                            <div class="column-content" id="backlog-column"></div>
+                        </div>
+
+                        <div class="kanban-column" data-status="todo">
+                            <div class="column-header">
+                                <h3>📋 To Do</h3>
+                                <span class="count" id="todo-count">0</span>
+                            </div>
+                            <div class="column-content" id="todo-column"></div>
+                        </div>
+
+                        <div class="kanban-column" data-status="in-progress">
+                            <div class="column-header">
+                                <h3>🔄 In Progress</h3>
+                                <span class="count" id="in-progress-count">0</span>
+                            </div>
+                            <div class="column-content" id="in-progress-column"></div>
+                        </div>
+
+                        <div class="kanban-column" data-status="review">
+                            <div class="column-header">
+                                <h3>👀 Review</h3>
+                                <span class="count" id="review-count">0</span>
+                            </div>
+                            <div class="column-content" id="review-column"></div>
+                        </div>
+
+                        <div class="kanban-column" data-status="done">
+                            <div class="column-header">
+                                <h3>✅ Done</h3>
+                                <span class="count" id="done-count">0</span>
+                            </div>
+                            <div class="column-content" id="done-column"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- List View -->
+                <div id="list-view" class="view-container">
+                    <div class="view-header">
+                        <h2>Work Effort List</h2>
+                    </div>
+                    <table class="effort-table">
+                        <thead>
+                            <tr>
+                                <th>ID</th>
+                                <th>Title</th>
+                                <th>Status</th>
+                                <th>Priority</th>
+                                <th>Assignee</th>
+                                <th>Signals</th>
+                                <th>Updated</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="list-table-body"></tbody>
+                    </table>
+                </div>
+
+                <!-- Timeline View -->
+                <div id="timeline-view" class="view-container">
+                    <div class="view-header">
+                        <h2>Timeline</h2>
+                    </div>
+                    <div class="timeline-container" id="timeline-container"></div>
+                </div>
+
+                <!-- Event Log View -->
+                <div id="events-view" class="view-container">
+                    <div class="view-header">
+                        <h2>Event Log</h2>
+                        <button class="btn btn-secondary" onclick="clearEventLog()">Clear Log</button>
+                    </div>
+                    <div class="event-log" id="event-log"></div>
+                </div>
+
+                <!-- Signal Flow View -->
+                <div id="signals-view" class="view-container">
+                    <div class="view-header">
+                        <h2>Signal Flow Diagram</h2>
+                    </div>
+                    <div class="signal-flow-container">
+                        <div class="signal-legend">
+                            <h3>Signal Types</h3>
+                            <div class="legend-item">
+                                <span class="legend-dot signal-created"></span>
+                                <span>Created</span>
+                            </div>
+                            <div class="legend-item">
+                                <span class="legend-dot signal-status-change"></span>
+                                <span>Status Change</span>
+                            </div>
+                            <div class="legend-item">
+                                <span class="legend-dot signal-handoff"></span>
+                                <span>Handoff</span>
+                            </div>
+                            <div class="legend-item">
+                                <span class="legend-dot signal-verification"></span>
+                                <span>Verification</span>
+                            </div>
+                            <div class="legend-item">
+                                <span class="legend-dot signal-confirmation"></span>
+                                <span>Confirmation</span>
+                            </div>
+                        </div>
+                        <div class="signal-flow" id="signal-flow"></div>
+                    </div>
+                </div>
+            </main>
+        </div>
+    </div>
+
+    <!-- Create/Edit Modal -->
+    <div id="effort-modal" class="modal">
+        <div class="modal-content modal-large">
+            <div class="modal-header">
+                <h2 id="modal-title">Create Work Effort</h2>
+                <span class="modal-close" onclick="closeModal()">&times;</span>
+            </div>
+            <div class="modal-body">
+                <form id="effort-form">
+                    <input type="hidden" id="effort-id">
+
+                    <div class="form-group">
+                        <label>Title *</label>
+                        <input type="text" id="effort-title" required placeholder="Brief description of work">
+                    </div>
+
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>Status *</label>
+                            <select id="effort-status" required onchange="handleStatusChange()">
+                                <option value="backlog">Backlog</option>
+                                <option value="todo">To Do</option>
+                                <option value="in-progress">In Progress</option>
+                                <option value="review">Review</option>
+                                <option value="done">Done</option>
+                            </select>
+                        </div>
+
+                        <div class="form-group">
+                            <label>Priority *</label>
+                            <select id="effort-priority" required>
+                                <option value="low">Low</option>
+                                <option value="medium" selected>Medium</option>
+                                <option value="high">High</option>
+                                <option value="critical">Critical</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label>Description</label>
+                        <textarea id="effort-description" rows="4" placeholder="Detailed description..."></textarea>
+                    </div>
+
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>Assignee</label>
+                            <input type="text" id="effort-assignee" placeholder="Assigned to...">
+                        </div>
+
+                        <div class="form-group">
+                            <label>Due Date</label>
+                            <input type="date" id="effort-due-date">
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label>Tags (comma-separated)</label>
+                        <input type="text" id="effort-tags" placeholder="backend, api, urgent">
+                    </div>
+
+                    <div class="form-group">
+                        <label>
+                            <input type="checkbox" id="effort-requires-verification">
+                            Requires Verification
+                        </label>
+                    </div>
+
+                    <div class="form-group">
+                        <label>
+                            <input type="checkbox" id="effort-requires-handoff">
+                            Requires Handoff Confirmation
+                        </label>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" onclick="closeModal()">Cancel</button>
+                <button class="btn btn-primary" onclick="saveEffort()">Save</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Detail View Modal -->
+    <div id="detail-modal" class="modal">
+        <div class="modal-content modal-large">
+            <div class="modal-header">
+                <h2 id="detail-title"></h2>
+                <span class="modal-close" onclick="closeDetailModal()">&times;</span>
+            </div>
+            <div class="modal-body">
+                <div class="detail-content" id="detail-content"></div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" onclick="closeDetailModal()">Close</button>
+                <button class="btn btn-primary" onclick="editFromDetail()">Edit</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Signal Modal -->
+    <div id="signal-modal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>Send Signal</h2>
+                <span class="modal-close" onclick="closeSignalModal()">&times;</span>
+            </div>
+            <div class="modal-body">
+                <form id="signal-form">
+                    <input type="hidden" id="signal-effort-id">
+
+                    <div class="form-group">
+                        <label>Signal Type *</label>
+                        <select id="signal-type" required>
+                            <option value="handoff">Handoff</option>
+                            <option value="verification">Verification Request</option>
+                            <option value="confirmation">Confirmation</option>
+                            <option value="status-change">Status Change</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label>Recipient</label>
+                        <input type="text" id="signal-recipient" placeholder="Who should receive this?">
+                    </div>
+
+                    <div class="form-group">
+                        <label>Message</label>
+                        <textarea id="signal-message" rows="3" placeholder="Additional information..."></textarea>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" onclick="closeSignalModal()">Cancel</button>
+                <button class="btn btn-primary" onclick="sendSignal()">Send Signal</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="work_effort_manager.js"></script>
+</body>
+</html>
+

@@ -1,0 +1,528 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Article Generator Test Results</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            padding: 20px;
+            min-height: 100vh;
+        }
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            overflow: hidden;
+        }
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 30px;
+            text-align: center;
+        }
+        .header h1 {
+            font-size: 2.5em;
+            margin-bottom: 10px;
+        }
+        .header p {
+            opacity: 0.9;
+            font-size: 1.1em;
+        }
+        .content {
+            padding: 30px;
+        }
+        .section {
+            margin-bottom: 40px;
+        }
+        .section h2 {
+            color: #667eea;
+            font-size: 1.8em;
+            margin-bottom: 20px;
+            padding-bottom: 10px;
+            border-bottom: 3px solid #667eea;
+        }
+        .test-results {
+            background: #f8f9fa;
+            border-radius: 8px;
+            padding: 20px;
+            margin-bottom: 20px;
+        }
+        .test-item {
+            padding: 15px;
+            margin: 10px 0;
+            background: white;
+            border-radius: 6px;
+            border-left: 4px solid #667eea;
+        }
+        .test-item.passed {
+            border-left-color: #28a745;
+        }
+        .test-item.failed {
+            border-left-color: #dc3545;
+        }
+        .test-item.skipped {
+            border-left-color: #ffc107;
+        }
+        .test-name {
+            font-weight: bold;
+            font-size: 1.1em;
+            margin-bottom: 5px;
+        }
+        .test-status {
+            display: inline-block;
+            padding: 4px 12px;
+            border-radius: 12px;
+            font-size: 0.9em;
+            font-weight: bold;
+            margin-right: 10px;
+        }
+        .status-passed {
+            background: #d4edda;
+            color: #155724;
+        }
+        .status-failed {
+            background: #f8d7da;
+            color: #721c24;
+        }
+        .status-skipped {
+            background: #fff3cd;
+            color: #856404;
+        }
+        .gallery {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+            gap: 20px;
+            margin-top: 20px;
+        }
+        .gallery-item {
+            background: white;
+            border-radius: 8px;
+            overflow: hidden;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            transition: transform 0.3s;
+        }
+        .gallery-item:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 8px 12px rgba(0,0,0,0.15);
+        }
+        .gallery-item img {
+            width: 100%;
+            height: 250px;
+            object-fit: cover;
+        }
+        .gallery-item-info {
+            padding: 15px;
+        }
+        .gallery-item-info h3 {
+            font-size: 1em;
+            margin-bottom: 8px;
+            color: #333;
+            word-break: break-word;
+        }
+        .gallery-item-info p {
+            font-size: 0.85em;
+            color: #666;
+            margin: 4px 0;
+        }
+        .article-list {
+            display: grid;
+            gap: 15px;
+        }
+        .article-item {
+            background: #f8f9fa;
+            padding: 20px;
+            border-radius: 8px;
+            border-left: 4px solid #667eea;
+        }
+        .article-item h3 {
+            color: #667eea;
+            margin-bottom: 10px;
+        }
+        .article-item p {
+            color: #666;
+            margin: 5px 0;
+        }
+        .article-item a {
+            color: #667eea;
+            text-decoration: none;
+            font-weight: bold;
+        }
+        .article-item a:hover {
+            text-decoration: underline;
+        }
+        .stats {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+        .stat-card {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 20px;
+            border-radius: 8px;
+            text-align: center;
+        }
+        .stat-card h3 {
+            font-size: 2.5em;
+            margin-bottom: 10px;
+        }
+        .stat-card p {
+            font-size: 1.1em;
+            opacity: 0.9;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🧪 Article Generator Test Results</h1>
+            <p>Generated: 2025-11-04T20:38:07.575744</p>
+        </div>
+        <div class="content">
+            <div class="section">
+                <h2>📊 Test Statistics</h2>
+                <div class="stats">
+                    <div class="stat-card">
+                        <h3>0</h3>
+                        <p>Passed</p>
+                    </div>
+                    <div class="stat-card">
+                        <h3>0</h3>
+                        <p>Failed</p>
+                    </div>
+                    <div class="stat-card">
+                        <h3>0</h3>
+                        <p>Skipped</p>
+                    </div>
+                    <div class="stat-card">
+                        <h3>15</h3>
+                        <p>Articles</p>
+                    </div>
+                    <div class="stat-card">
+                        <h3>20</h3>
+                        <p>Images</p>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="section">
+                <h2>✅ Test Results</h2>
+                <div class="test-results">
+
+                </div>
+            </div>
+
+            <div class="section">
+                <h2>🖼️ Generated Images</h2>
+                <div class="gallery">
+
+                    <div class="gallery-item">
+                        <img src="arxiv_paper_pulse/data/generated_images/article_image_1706.03762_20251104_203722.png" alt="article_image_1706.03762_20251104_203722.png" onerror="this.src='data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='250'%3E%3Ctext x='50%25' y='50%25' text-anchor='middle' dy='.3em'%3EImage not found%3C/text%3E%3C/svg%3E'">
+                        <div class="gallery-item-info">
+                            <h3>article_image_1706.03762_20251104_203722.png</h3>
+                            <p>Size: 1103.4 KB</p>
+                            <p>Modified: 2025-11-04T20:37:33</p>
+                        </div>
+                    </div>
+
+                    <div class="gallery-item">
+                        <img src="arxiv_paper_pulse/data/generated_images/article_image_1706.03762_20251104_203714.png" alt="article_image_1706.03762_20251104_203714.png" onerror="this.src='data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='250'%3E%3Ctext x='50%25' y='50%25' text-anchor='middle' dy='.3em'%3EImage not found%3C/text%3E%3C/svg%3E'">
+                        <div class="gallery-item-info">
+                            <h3>article_image_1706.03762_20251104_203714.png</h3>
+                            <p>Size: 1187.8 KB</p>
+                            <p>Modified: 2025-11-04T20:37:28</p>
+                        </div>
+                    </div>
+
+                    <div class="gallery-item">
+                        <img src="arxiv_paper_pulse/data/generated_images/article_image_1706.03762_20251104_203611.png" alt="article_image_1706.03762_20251104_203611.png" onerror="this.src='data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='250'%3E%3Ctext x='50%25' y='50%25' text-anchor='middle' dy='.3em'%3EImage not found%3C/text%3E%3C/svg%3E'">
+                        <div class="gallery-item-info">
+                            <h3>article_image_1706.03762_20251104_203611.png</h3>
+                            <p>Size: 1463.3 KB</p>
+                            <p>Modified: 2025-11-04T20:36:21</p>
+                        </div>
+                    </div>
+
+                    <div class="gallery-item">
+                        <img src="arxiv_paper_pulse/data/generated_images/article_image_1706.03762_20251104_203539.png" alt="article_image_1706.03762_20251104_203539.png" onerror="this.src='data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='250'%3E%3Ctext x='50%25' y='50%25' text-anchor='middle' dy='.3em'%3EImage not found%3C/text%3E%3C/svg%3E'">
+                        <div class="gallery-item-info">
+                            <h3>article_image_1706.03762_20251104_203539.png</h3>
+                            <p>Size: 1149.2 KB</p>
+                            <p>Modified: 2025-11-04T20:35:50</p>
+                        </div>
+                    </div>
+
+                    <div class="gallery-item">
+                        <img src="arxiv_paper_pulse/data/generated_images/article_image_1706.03762_20251104_203438.png" alt="article_image_1706.03762_20251104_203438.png" onerror="this.src='data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='250'%3E%3Ctext x='50%25' y='50%25' text-anchor='middle' dy='.3em'%3EImage not found%3C/text%3E%3C/svg%3E'">
+                        <div class="gallery-item-info">
+                            <h3>article_image_1706.03762_20251104_203438.png</h3>
+                            <p>Size: 1733.9 KB</p>
+                            <p>Modified: 2025-11-04T20:34:48</p>
+                        </div>
+                    </div>
+
+                    <div class="gallery-item">
+                        <img src="arxiv_paper_pulse/data/generated_images/article_image_1706.03762_20251104_203426.png" alt="article_image_1706.03762_20251104_203426.png" onerror="this.src='data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='250'%3E%3Ctext x='50%25' y='50%25' text-anchor='middle' dy='.3em'%3EImage not found%3C/text%3E%3C/svg%3E'">
+                        <div class="gallery-item-info">
+                            <h3>article_image_1706.03762_20251104_203426.png</h3>
+                            <p>Size: 1331.0 KB</p>
+                            <p>Modified: 2025-11-04T20:34:38</p>
+                        </div>
+                    </div>
+
+                    <div class="gallery-item">
+                        <img src="arxiv_paper_pulse/data/generated_images/article_image_1706.03762_20251104_203258.png" alt="article_image_1706.03762_20251104_203258.png" onerror="this.src='data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='250'%3E%3Ctext x='50%25' y='50%25' text-anchor='middle' dy='.3em'%3EImage not found%3C/text%3E%3C/svg%3E'">
+                        <div class="gallery-item-info">
+                            <h3>article_image_1706.03762_20251104_203258.png</h3>
+                            <p>Size: 913.8 KB</p>
+                            <p>Modified: 2025-11-04T20:33:08</p>
+                        </div>
+                    </div>
+
+                    <div class="gallery-item">
+                        <img src="arxiv_paper_pulse/data/generated_images/article_image_1706.03762_20251104_203241.png" alt="article_image_1706.03762_20251104_203241.png" onerror="this.src='data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='250'%3E%3Ctext x='50%25' y='50%25' text-anchor='middle' dy='.3em'%3EImage not found%3C/text%3E%3C/svg%3E'">
+                        <div class="gallery-item-info">
+                            <h3>article_image_1706.03762_20251104_203241.png</h3>
+                            <p>Size: 1121.5 KB</p>
+                            <p>Modified: 2025-11-04T20:32:51</p>
+                        </div>
+                    </div>
+
+                    <div class="gallery-item">
+                        <img src="arxiv_paper_pulse/data/generated_images/article_image_1409.3215_20251101_215433.png" alt="article_image_1409.3215_20251101_215433.png" onerror="this.src='data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='250'%3E%3Ctext x='50%25' y='50%25' text-anchor='middle' dy='.3em'%3EImage not found%3C/text%3E%3C/svg%3E'">
+                        <div class="gallery-item-info">
+                            <h3>article_image_1409.3215_20251101_215433.png</h3>
+                            <p>Size: 1080.1 KB</p>
+                            <p>Modified: 2025-11-01T21:54:45</p>
+                        </div>
+                    </div>
+
+                    <div class="gallery-item">
+                        <img src="arxiv_paper_pulse/data/generated_images/article_image_1506.01497_20251101_215247.png" alt="article_image_1506.01497_20251101_215247.png" onerror="this.src='data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='250'%3E%3Ctext x='50%25' y='50%25' text-anchor='middle' dy='.3em'%3EImage not found%3C/text%3E%3C/svg%3E'">
+                        <div class="gallery-item-info">
+                            <h3>article_image_1506.01497_20251101_215247.png</h3>
+                            <p>Size: 1282.6 KB</p>
+                            <p>Modified: 2025-11-01T21:52:58</p>
+                        </div>
+                    </div>
+
+                    <div class="gallery-item">
+                        <img src="arxiv_paper_pulse/data/generated_images/article_image_1706.03762_20251101_215102.png" alt="article_image_1706.03762_20251101_215102.png" onerror="this.src='data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='250'%3E%3Ctext x='50%25' y='50%25' text-anchor='middle' dy='.3em'%3EImage not found%3C/text%3E%3C/svg%3E'">
+                        <div class="gallery-item-info">
+                            <h3>article_image_1706.03762_20251101_215102.png</h3>
+                            <p>Size: 1404.9 KB</p>
+                            <p>Modified: 2025-11-01T21:51:14</p>
+                        </div>
+                    </div>
+
+                    <div class="gallery-item">
+                        <img src="arxiv_paper_pulse/data/generated_images/article_image_1409.3215_20251101_214858.png" alt="article_image_1409.3215_20251101_214858.png" onerror="this.src='data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='250'%3E%3Ctext x='50%25' y='50%25' text-anchor='middle' dy='.3em'%3EImage not found%3C/text%3E%3C/svg%3E'">
+                        <div class="gallery-item-info">
+                            <h3>article_image_1409.3215_20251101_214858.png</h3>
+                            <p>Size: 1193.7 KB</p>
+                            <p>Modified: 2025-11-01T21:49:06</p>
+                        </div>
+                    </div>
+
+                    <div class="gallery-item">
+                        <img src="arxiv_paper_pulse/data/generated_images/article_image_1506.01497_20251101_214706.png" alt="article_image_1506.01497_20251101_214706.png" onerror="this.src='data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='250'%3E%3Ctext x='50%25' y='50%25' text-anchor='middle' dy='.3em'%3EImage not found%3C/text%3E%3C/svg%3E'">
+                        <div class="gallery-item-info">
+                            <h3>article_image_1506.01497_20251101_214706.png</h3>
+                            <p>Size: 1326.3 KB</p>
+                            <p>Modified: 2025-11-01T21:47:20</p>
+                        </div>
+                    </div>
+
+                    <div class="gallery-item">
+                        <img src="arxiv_paper_pulse/data/generated_images/article_image_1706.03762_20251101_214505.png" alt="article_image_1706.03762_20251101_214505.png" onerror="this.src='data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='250'%3E%3Ctext x='50%25' y='50%25' text-anchor='middle' dy='.3em'%3EImage not found%3C/text%3E%3C/svg%3E'">
+                        <div class="gallery-item-info">
+                            <h3>article_image_1706.03762_20251101_214505.png</h3>
+                            <p>Size: 1308.0 KB</p>
+                            <p>Modified: 2025-11-01T21:45:19</p>
+                        </div>
+                    </div>
+
+                    <div class="gallery-item">
+                        <img src="arxiv_paper_pulse/data/generated_images/article_image_2301.12345_20251101_214130.png" alt="article_image_2301.12345_20251101_214130.png" onerror="this.src='data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='250'%3E%3Ctext x='50%25' y='50%25' text-anchor='middle' dy='.3em'%3EImage not found%3C/text%3E%3C/svg%3E'">
+                        <div class="gallery-item-info">
+                            <h3>article_image_2301.12345_20251101_214130.png</h3>
+                            <p>Size: 1267.1 KB</p>
+                            <p>Modified: 2025-11-01T21:41:39</p>
+                        </div>
+                    </div>
+
+                    <div class="gallery-item">
+                        <img src="arxiv_paper_pulse/data/generated_images/article_image_2301.12345_20251101_213738.png" alt="article_image_2301.12345_20251101_213738.png" onerror="this.src='data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='250'%3E%3Ctext x='50%25' y='50%25' text-anchor='middle' dy='.3em'%3EImage not found%3C/text%3E%3C/svg%3E'">
+                        <div class="gallery-item-info">
+                            <h3>article_image_2301.12345_20251101_213738.png</h3>
+                            <p>Size: 1222.5 KB</p>
+                            <p>Modified: 2025-11-01T21:37:49</p>
+                        </div>
+                    </div>
+
+                    <div class="gallery-item">
+                        <img src="arxiv_paper_pulse/data/generated_images/article_image_2301.12345_20251101_213340.png" alt="article_image_2301.12345_20251101_213340.png" onerror="this.src='data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='250'%3E%3Ctext x='50%25' y='50%25' text-anchor='middle' dy='.3em'%3EImage not found%3C/text%3E%3C/svg%3E'">
+                        <div class="gallery-item-info">
+                            <h3>article_image_2301.12345_20251101_213340.png</h3>
+                            <p>Size: 1322.8 KB</p>
+                            <p>Modified: 2025-11-01T21:33:51</p>
+                        </div>
+                    </div>
+
+                    <div class="gallery-item">
+                        <img src="arxiv_paper_pulse/data/generated_images/article_image_1706.03762_20251101_213003.png" alt="article_image_1706.03762_20251101_213003.png" onerror="this.src='data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='250'%3E%3Ctext x='50%25' y='50%25' text-anchor='middle' dy='.3em'%3EImage not found%3C/text%3E%3C/svg%3E'">
+                        <div class="gallery-item-info">
+                            <h3>article_image_1706.03762_20251101_213003.png</h3>
+                            <p>Size: 1371.3 KB</p>
+                            <p>Modified: 2025-11-01T21:30:14</p>
+                        </div>
+                    </div>
+
+                    <div class="gallery-item">
+                        <img src="arxiv_paper_pulse/data/generated_images/article_image_2510.26802_20251101_213003.png" alt="article_image_2510.26802_20251101_213003.png" onerror="this.src='data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='250'%3E%3Ctext x='50%25' y='50%25' text-anchor='middle' dy='.3em'%3EImage not found%3C/text%3E%3C/svg%3E'">
+                        <div class="gallery-item-info">
+                            <h3>article_image_2510.26802_20251101_213003.png</h3>
+                            <p>Size: 1347.0 KB</p>
+                            <p>Modified: 2025-11-01T21:30:13</p>
+                        </div>
+                    </div>
+
+                    <div class="gallery-item">
+                        <img src="arxiv_paper_pulse/data/generated_images/article_image_2510.26802_20251101_212752.png" alt="article_image_2510.26802_20251101_212752.png" onerror="this.src='data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='250'%3E%3Ctext x='50%25' y='50%25' text-anchor='middle' dy='.3em'%3EImage not found%3C/text%3E%3C/svg%3E'">
+                        <div class="gallery-item-info">
+                            <h3>article_image_2510.26802_20251101_212752.png</h3>
+                            <p>Size: 1148.5 KB</p>
+                            <p>Modified: 2025-11-01T21:28:05</p>
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+
+            <div class="section">
+                <h2>📄 Generated Articles</h2>
+                <div class="article-list">
+
+                    <div class="article-item">
+                        <h3>article_1706.03762_20251104_203714.md</h3>
+                        <p>Size: 11.7 KB</p>
+                        <p>Modified: 2025-11-04T20:38:01</p>
+                        <p><a href="arxiv_paper_pulse/data/articles/article_1706.03762_20251104_203714.md" target="_blank">View Article →</a></p>
+                    </div>
+
+                    <div class="article-item">
+                        <h3>article_1706.03762_20251104_203539.md</h3>
+                        <p>Size: 12.0 KB</p>
+                        <p>Modified: 2025-11-04T20:36:32</p>
+                        <p><a href="arxiv_paper_pulse/data/articles/article_1706.03762_20251104_203539.md" target="_blank">View Article →</a></p>
+                    </div>
+
+                    <div class="article-item">
+                        <h3>article_1706.03762_20251104_203426.md</h3>
+                        <p>Size: 11.0 KB</p>
+                        <p>Modified: 2025-11-04T20:35:12</p>
+                        <p><a href="arxiv_paper_pulse/data/articles/article_1706.03762_20251104_203426.md" target="_blank">View Article →</a></p>
+                    </div>
+
+                    <div class="article-item">
+                        <h3>article_1706.03762_20251104_203258.md</h3>
+                        <p>Size: 11.2 KB</p>
+                        <p>Modified: 2025-11-04T20:33:43</p>
+                        <p><a href="arxiv_paper_pulse/data/articles/article_1706.03762_20251104_203258.md" target="_blank">View Article →</a></p>
+                    </div>
+
+                    <div class="article-item">
+                        <h3>article_1706.03762_20251104_203241.md</h3>
+                        <p>Size: 11.7 KB</p>
+                        <p>Modified: 2025-11-04T20:33:22</p>
+                        <p><a href="arxiv_paper_pulse/data/articles/article_1706.03762_20251104_203241.md" target="_blank">View Article →</a></p>
+                    </div>
+
+                    <div class="article-item">
+                        <h3>article_1409.3215_20251101_215433.md</h3>
+                        <p>Size: 10.0 KB</p>
+                        <p>Modified: 2025-11-01T21:55:17</p>
+                        <p><a href="arxiv_paper_pulse/data/articles/article_1409.3215_20251101_215433.md" target="_blank">View Article →</a></p>
+                    </div>
+
+                    <div class="article-item">
+                        <h3>article_1506.01497_20251101_215247.md</h3>
+                        <p>Size: 11.4 KB</p>
+                        <p>Modified: 2025-11-01T21:53:30</p>
+                        <p><a href="arxiv_paper_pulse/data/articles/article_1506.01497_20251101_215247.md" target="_blank">View Article →</a></p>
+                    </div>
+
+                    <div class="article-item">
+                        <h3>article_1706.03762_20251101_215102.md</h3>
+                        <p>Size: 11.5 KB</p>
+                        <p>Modified: 2025-11-01T21:51:48</p>
+                        <p><a href="arxiv_paper_pulse/data/articles/article_1706.03762_20251101_215102.md" target="_blank">View Article →</a></p>
+                    </div>
+
+                    <div class="article-item">
+                        <h3>article_1409.3215_20251101_214858.md</h3>
+                        <p>Size: 10.5 KB</p>
+                        <p>Modified: 2025-11-01T21:49:45</p>
+                        <p><a href="arxiv_paper_pulse/data/articles/article_1409.3215_20251101_214858.md" target="_blank">View Article →</a></p>
+                    </div>
+
+                    <div class="article-item">
+                        <h3>article_1506.01497_20251101_214706.md</h3>
+                        <p>Size: 10.4 KB</p>
+                        <p>Modified: 2025-11-01T21:47:56</p>
+                        <p><a href="arxiv_paper_pulse/data/articles/article_1506.01497_20251101_214706.md" target="_blank">View Article →</a></p>
+                    </div>
+
+                    <div class="article-item">
+                        <h3>article_1706.03762_20251104_203722.docx</h3>
+                        <p>Size: 1144.9 KB</p>
+                        <p>Modified: 2025-11-04T20:38:04</p>
+                        <p><a href="arxiv_paper_pulse/data/articles/article_1706.03762_20251104_203722.docx" target="_blank">View Article →</a></p>
+                    </div>
+
+                    <div class="article-item">
+                        <h3>article_1706.03762_20251104_203611.docx</h3>
+                        <p>Size: 1505.0 KB</p>
+                        <p>Modified: 2025-11-04T20:36:58</p>
+                        <p><a href="arxiv_paper_pulse/data/articles/article_1706.03762_20251104_203611.docx" target="_blank">View Article →</a></p>
+                    </div>
+
+                    <div class="article-item">
+                        <h3>article_1706.03762_20251104_203438.docx</h3>
+                        <p>Size: 1775.1 KB</p>
+                        <p>Modified: 2025-11-04T20:35:23</p>
+                        <p><a href="arxiv_paper_pulse/data/articles/article_1706.03762_20251104_203438.docx" target="_blank">View Article →</a></p>
+                    </div>
+
+                    <div class="article-item">
+                        <h3>article_2510.26802_20251101_213003.docx</h3>
+                        <p>Size: 1388.4 KB</p>
+                        <p>Modified: 2025-11-01T21:30:50</p>
+                        <p><a href="arxiv_paper_pulse/data/articles/article_2510.26802_20251101_213003.docx" target="_blank">View Article →</a></p>
+                    </div>
+
+                    <div class="article-item">
+                        <h3>article_1706.03762_20251101_213003.docx</h3>
+                        <p>Size: 1413.0 KB</p>
+                        <p>Modified: 2025-11-01T21:30:50</p>
+                        <p><a href="arxiv_paper_pulse/data/articles/article_1706.03762_20251101_213003.docx" target="_blank">View Article →</a></p>
+                    </div>
+
+                </div>
+            </div>
+
+        </div>
+    </div>
+</body>
+</html>

@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Bot Debug Inspector</title>
+    <link rel="stylesheet" href="bot_debug_panel.css">
+</head>
+<body>
+    <div class="debug-container">
+        <!-- Command Terminal -->
+        <div class="command-terminal">
+            <div class="terminal-header">
+                <span class="terminal-title">🔍 Bot Debug Commands</span>
+            </div>
+
+            <div class="command-list">
+                <div class="command-group">
+                    <div class="group-title">📂 File System</div>
+                    <div class="command-item" onclick="runCommand('fs.list')">
+                        <div class="command-name">fs.list</div>
+                        <div class="command-desc">Show all file access</div>
+                    </div>
+                    <div class="command-item" onclick="runCommand('fs.reads')">
+                        <div class="command-name">fs.reads</div>
+                        <div class="command-desc">Show read operations</div>
+                    </div>
+                    <div class="command-item" onclick="runCommand('fs.writes')">
+                        <div class="command-name">fs.writes</div>
+                        <div class="command-desc">Show write operations</div>
+                    </div>
+                    <div class="command-item" onclick="runCommand('fs.paths')">
+                        <div class="command-name">fs.paths</div>
+                        <div class="command-desc">Show all file paths</div>
+                    </div>
+                </div>
+
+                <div class="command-group">
+                    <div class="group-title">💾 Storage</div>
+                    <div class="command-item" onclick="runCommand('storage.list')">
+                        <div class="command-name">storage.list</div>
+                        <div class="command-desc">List all localStorage keys</div>
+                    </div>
+                    <div class="command-item" onclick="runCommand('storage.size')">
+                        <div class="command-name">storage.size</div>
+                        <div class="command-desc">Show storage usage</div>
+                    </div>
+                    <div class="command-item" onclick="runCommand('storage.inspect')">
+                        <div class="command-name">storage.inspect</div>
+                        <div class="command-desc">Deep dive into data</div>
+                    </div>
+                </div>
+
+                <div class="command-group">
+                    <div class="group-title">🤖 Bot State</div>
+                    <div class="command-item" onclick="runCommand('bot.status')">
+                        <div class="command-name">bot.status</div>
+                        <div class="command-desc">Current bot state</div>
+                    </div>
+                    <div class="command-item" onclick="runCommand('bot.memory')">
+                        <div class="command-name">bot.memory</div>
+                        <div class="command-desc">Memory contents</div>
+                    </div>
+                    <div class="command-item" onclick="runCommand('bot.context')">
+                        <div class="command-name">bot.context</div>
+                        <div class="command-desc">Current context file</div>
+                    </div>
+                    <div class="command-item" onclick="runCommand('bot.actions')">
+                        <div class="command-name">bot.actions</div>
+                        <div class="command-desc">Action history</div>
+                    </div>
+                </div>
+
+                <div class="command-group">
+                    <div class="group-title">📡 API & Network</div>
+                    <div class="command-item" onclick="runCommand('api.calls')">
+                        <div class="command-name">api.calls</div>
+                        <div class="command-desc">API request log</div>
+                    </div>
+                    <div class="command-item" onclick="runCommand('api.stats')">
+                        <div class="command-name">api.stats</div>
+                        <div class="command-desc">API statistics</div>
+                    </div>
+                </div>
+
+                <div class="command-group">
+                    <div class="group-title">🔧 Utilities</div>
+                    <div class="command-item" onclick="runCommand('help')">
+                        <div class="command-name">help</div>
+                        <div class="command-desc">Show all commands</div>
+                    </div>
+                    <div class="command-item" onclick="runCommand('clear')">
+                        <div class="command-name">clear</div>
+                        <div class="command-desc">Clear display</div>
+                    </div>
+                    <div class="command-item" onclick="runCommand('export')">
+                        <div class="command-name">export</div>
+                        <div class="command-desc">Export debug data</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="command-input">
+                <input
+                    type="text"
+                    id="command-input"
+                    placeholder="Type command or 'help'..."
+                    onkeypress="if(event.key==='Enter') runCommand(this.value)"
+                />
+            </div>
+        </div>
+
+        <!-- Inspector Panel -->
+        <div class="inspector-panel">
+            <div class="inspector-header">
+                <div class="breadcrumb">
+                    <span id="breadcrumb">Bot Inspector</span>
+                </div>
+                <div class="action-buttons">
+                    <button class="btn" onclick="refreshData()">🔄 Refresh</button>
+                    <button class="btn btn-danger" onclick="clearData()">Clear Data</button>
+                </div>
+            </div>
+
+            <div class="inspector-content" id="inspector-content">
+                <!-- Content populated by commands -->
+                <div class="info-card">
+                    <div class="card-header">
+                        <div class="card-title">👋 Welcome to Bot Debug Inspector</div>
+                    </div>
+                    <div class="help-text">
+                        <p><strong>Click a command on the left</strong> or type in the input below.</p>
+                        <p style="margin-top: 1rem;">Try these commands:</p>
+                        <ul style="margin-left: 1.5rem; margin-top: 0.5rem;">
+                            <li><code>fs.list</code> - See all file operations</li>
+                            <li><code>storage.list</code> - View localStorage contents</li>
+                            <li><code>bot.status</code> - Check bot state</li>
+                            <li><code>help</code> - See all available commands</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="bot_debug_panel.js"></script>
+</body>
+</html>
+

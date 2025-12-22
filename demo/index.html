@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Nova Process - Demo Hub</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 2rem;
+            color: white;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 3rem;
+        }
+
+        .header h1 {
+            font-size: 3rem;
+            margin-bottom: 0.5rem;
+            font-weight: 700;
+        }
+
+        .header p {
+            font-size: 1.25rem;
+            opacity: 0.9;
+        }
+
+        .demo-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(350px, 1fr));
+            gap: 2rem;
+            margin-bottom: 3rem;
+        }
+
+        .demo-card {
+            background: white;
+            border-radius: 12px;
+            overflow: hidden;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+            transition: transform 0.3s, box-shadow 0.3s;
+            color: #333;
+        }
+
+        .demo-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 15px 40px rgba(0,0,0,0.4);
+        }
+
+        .card-header {
+            padding: 2rem;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            text-align: center;
+        }
+
+        .card-icon {
+            font-size: 4rem;
+            margin-bottom: 1rem;
+        }
+
+        .card-title {
+            font-size: 1.5rem;
+            font-weight: 600;
+            margin-bottom: 0.5rem;
+        }
+
+        .card-subtitle {
+            font-size: 0.95rem;
+            opacity: 0.9;
+        }
+
+        .card-body {
+            padding: 2rem;
+        }
+
+        .features {
+            list-style: none;
+            margin-bottom: 1.5rem;
+        }
+
+        .features li {
+            padding: 0.5rem 0;
+            padding-left: 1.5rem;
+            position: relative;
+        }
+
+        .features li::before {
+            content: '✓';
+            position: absolute;
+            left: 0;
+            color: #667eea;
+            font-weight: bold;
+        }
+
+        .card-footer {
+            padding: 1.5rem 2rem;
+            background: #f8f9fa;
+            display: flex;
+            gap: 1rem;
+        }
+
+        .btn {
+            flex: 1;
+            padding: 0.75rem 1.5rem;
+            border: none;
+            border-radius: 6px;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+            text-decoration: none;
+            text-align: center;
+            display: inline-block;
+        }
+
+        .btn-primary {
+            background: #667eea;
+            color: white;
+        }
+
+        .btn-primary:hover {
+            background: #5568d3;
+        }
+
+        .btn-secondary {
+            background: white;
+            color: #667eea;
+            border: 2px solid #667eea;
+        }
+
+        .btn-secondary:hover {
+            background: #f8f9fa;
+        }
+
+        .info-section {
+            background: rgba(255,255,255,0.1);
+            border-radius: 12px;
+            padding: 2rem;
+            backdrop-filter: blur(10px);
+        }
+
+        .info-section h2 {
+            font-size: 2rem;
+            margin-bottom: 1rem;
+        }
+
+        .stats {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 1.5rem;
+            margin-top: 2rem;
+        }
+
+        .stat-card {
+            text-align: center;
+            padding: 1.5rem;
+            background: rgba(255,255,255,0.1);
+            border-radius: 8px;
+            backdrop-filter: blur(10px);
+        }
+
+        .stat-value {
+            font-size: 2.5rem;
+            font-weight: bold;
+            margin-bottom: 0.5rem;
+        }
+
+        .stat-label {
+            font-size: 0.95rem;
+            opacity: 0.9;
+        }
+
+        .quick-links {
+            display: flex;
+            justify-content: center;
+            gap: 2rem;
+            margin-top: 2rem;
+        }
+
+        .quick-link {
+            color: white;
+            text-decoration: none;
+            padding: 0.75rem 1.5rem;
+            background: rgba(255,255,255,0.2);
+            border-radius: 6px;
+            transition: all 0.2s;
+        }
+
+        .quick-link:hover {
+            background: rgba(255,255,255,0.3);
+            transform: translateY(-2px);
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>⚡ Nova Process Demo Hub</h1>
+            <p>Interactive demonstrations of the Nova Process architecture</p>
+        </div>
+
+        <div class="demo-grid">
+            <!-- Bot Demo Card -->
+            <div class="demo-card">
+                <div class="card-header">
+                    <div class="card-icon">🤖</div>
+                    <div class="card-title">Bot Class Demo</div>
+                    <div class="card-subtitle">AI Agent Simulation</div>
+                </div>
+                <div class="card-body">
+                    <ul class="features">
+                        <li>Chat interface with context</li>
+                        <li>Dual memory system</li>
+                        <li>Thought journal</li>
+                        <li>Context management</li>
+                        <li>Action logging</li>
+                    </ul>
+                </div>
+                <div class="card-footer">
+                    <a href="bot_demo.html" class="btn btn-primary">Launch Demo</a>
+                    <a href="README.md" class="btn btn-secondary">Docs</a>
+                </div>
+            </div>
+
+            <!-- Work Effort Manager Card -->
+            <div class="demo-card">
+                <div class="card-header" style="background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);">
+                    <div class="card-icon">📋</div>
+                    <div class="card-title">Work Effort Manager</div>
+                    <div class="card-subtitle">Jira-Style Project Management</div>
+                </div>
+                <div class="card-body">
+                    <ul class="features">
+                        <li>Kanban board with drag-drop</li>
+                        <li>Event loop system</li>
+                        <li>Signal flow (handoff, verify)</li>
+                        <li>5 views (Board, List, Timeline)</li>
+                        <li>Markdown export</li>
+                    </ul>
+                </div>
+                <div class="card-footer">
+                    <a href="work_effort_manager.html" class="btn btn-primary">Launch Demo</a>
+                    <a href="WORK_EFFORT_MANAGER_README.md" class="btn btn-secondary">Docs</a>
+                </div>
+            </div>
+
+            <!-- Test Suite Card -->
+            <div class="demo-card">
+                <div class="card-header" style="background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);">
+                    <div class="card-icon">🧪</div>
+                    <div class="card-title">Interactive Test Suite</div>
+                    <div class="card-subtitle">Google Colab-Style Testing</div>
+                </div>
+                <div class="card-body">
+                    <ul class="features">
+                        <li>Expandable test cells</li>
+                        <li>Real-time execution</li>
+                        <li>Visual pass/fail indicators</li>
+                        <li>Coverage reporting</li>
+                        <li>Export JSON reports</li>
+                    </ul>
+                </div>
+                <div class="card-footer">
+                    <a href="test_suite.html" class="btn btn-primary">Launch Tests</a>
+                    <a href="TEST_SUITE_README.md" class="btn btn-secondary">Docs</a>
+                </div>
+            </div>
+        </div>
+
+        <!-- Unified App Highlight -->
+        <div class="demo-card" style="margin-bottom: 2rem;">
+            <div class="card-header" style="background: linear-gradient(135deg, #fa709a 0%, #fee140 100%);">
+                <div class="card-icon">🚀</div>
+                <div class="card-title">Unified Application</div>
+                <div class="card-subtitle">All Features in One Interface</div>
+            </div>
+            <div class="card-body">
+                <ul class="features">
+                    <li>Wikipedia-style layout with sidebars</li>
+                    <li>Global search across all features</li>
+                    <li>Integrated debug inspector</li>
+                    <li>Tab navigation and modules</li>
+                    <li>Real-time statistics</li>
+                </ul>
+            </div>
+            <div class="card-footer">
+                <a href="nova_app.html" class="btn btn-primary">Launch Unified App</a>
+            </div>
+        </div>
+
+        <div class="info-section">
+            <h2>📊 System Statistics</h2>
+            <div class="stats">
+                <div class="stat-card">
+                    <div class="stat-value">5</div>
+                    <div class="stat-label">Demo Systems</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-value">12</div>
+                    <div class="stat-label">Test Cases</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-value">~150KB</div>
+                    <div class="stat-label">Total Size</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-value">0</div>
+                    <div class="stat-label">Dependencies</div>
+                </div>
+            </div>
+
+            <div class="quick-links">
+                <a href="QUICK_START.md" class="quick-link">📖 Quick Start Guide</a>
+                <a href="admin_portal.html" class="quick-link">⚙️ Admin Portal</a>
+                <a href="bot_debug_panel.html" class="quick-link">🔍 Debug Inspector</a>
+                <a href="TECHNICAL_CRITIQUE.md" class="quick-link">📝 Technical Critique</a>
+            </div>
+        </div>
+    </div>
+</body>
+</html>
+

@@ -1,0 +1,685 @@
+/* Nova Process Test Suite - Google Colab Style */
+
+:root {
+    --colab-primary: #F9AB00;
+    --colab-blue: #4285F4;
+    --colab-green: #0F9D58;
+    --colab-red: #DB4437;
+    --colab-gray: #5F6368;
+
+    --bg-main: #FFFFFF;
+    --bg-cell: #F8F9FA;
+    --bg-sidebar: #F1F3F4;
+    --border: #DADCE0;
+    --text-primary: #202124;
+    --text-secondary: #5F6368;
+
+    --pass-color: #0F9D58;
+    --fail-color: #DB4437;
+    --pending-color: #F9AB00;
+    --running-color: #4285F4;
+}
+
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    font-family: 'Roboto', -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif;
+    background: var(--bg-main);
+    color: var(--text-primary);
+    line-height: 1.6;
+}
+
+/* Header */
+.test-header {
+    background: white;
+    border-bottom: 1px solid var(--border);
+    padding: 1rem 2rem;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    box-shadow: 0 1px 2px rgba(0,0,0,0.05);
+}
+
+.header-left h1 {
+    font-size: 1.5rem;
+    font-weight: 400;
+    color: var(--text-primary);
+    margin-bottom: 0.25rem;
+}
+
+.header-subtitle {
+    font-size: 0.875rem;
+    color: var(--text-secondary);
+}
+
+.header-right {
+    display: flex;
+    align-items: center;
+    gap: 2rem;
+}
+
+.test-stats {
+    display: flex;
+    gap: 1.5rem;
+}
+
+.stat {
+    font-size: 0.875rem;
+    font-weight: 500;
+    padding: 0.5rem 1rem;
+    border-radius: 4px;
+    background: var(--bg-cell);
+}
+
+.stat-pass { color: var(--pass-color); }
+.stat-fail { color: var(--fail-color); }
+.stat-time { color: var(--text-secondary); }
+
+/* Buttons */
+.btn {
+    padding: 0.75rem 1.5rem;
+    border: none;
+    border-radius: 4px;
+    font-size: 0.875rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.2s;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.btn-run-all {
+    background: var(--colab-blue);
+    color: white;
+}
+
+.btn-run-all:hover {
+    background: #3367D6;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.2);
+}
+
+/* Main Layout */
+.test-main {
+    display: flex;
+    min-height: calc(100vh - 200px);
+}
+
+/* Sidebar */
+.test-sidebar {
+    width: 280px;
+    background: var(--bg-sidebar);
+    border-right: 1px solid var(--border);
+    padding: 1.5rem 1rem;
+    overflow-y: auto;
+}
+
+.sidebar-section {
+    margin-bottom: 2rem;
+}
+
+.sidebar-section h3 {
+    font-size: 0.875rem;
+    font-weight: 500;
+    color: var(--text-secondary);
+    text-transform: uppercase;
+    margin-bottom: 1rem;
+    letter-spacing: 0.5px;
+}
+
+.suite-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+}
+
+.suite-item {
+    padding: 0.75rem;
+    background: white;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    cursor: pointer;
+    transition: all 0.2s;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.suite-item:hover {
+    border-color: var(--colab-blue);
+    box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+}
+
+.suite-item.active {
+    background: #E8F0FE;
+    border-color: var(--colab-blue);
+}
+
+.suite-name {
+    font-size: 0.875rem;
+    font-weight: 500;
+}
+
+.suite-badge {
+    font-size: 0.75rem;
+    padding: 0.2rem 0.5rem;
+    border-radius: 12px;
+    background: var(--bg-cell);
+    color: var(--text-secondary);
+}
+
+.suite-badge.pass { background: #E6F4EA; color: var(--pass-color); }
+.suite-badge.fail { background: #FCE8E6; color: var(--fail-color); }
+
+/* Coverage */
+.coverage-summary {
+    background: white;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 1rem;
+}
+
+.coverage-bar {
+    height: 8px;
+    background: #E0E0E0;
+    border-radius: 4px;
+    overflow: hidden;
+    margin-bottom: 0.5rem;
+}
+
+.coverage-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--colab-green), var(--colab-blue));
+    transition: width 0.5s ease;
+}
+
+.coverage-text {
+    font-size: 0.875rem;
+    text-align: center;
+    color: var(--text-secondary);
+}
+
+.sidebar-btn {
+    width: 100%;
+    padding: 0.75rem;
+    background: white;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    cursor: pointer;
+    font-size: 0.875rem;
+    margin-bottom: 0.5rem;
+    transition: all 0.2s;
+}
+
+.sidebar-btn:hover {
+    background: var(--bg-cell);
+    border-color: var(--colab-blue);
+}
+
+/* Test Cells Area */
+.test-cells {
+    flex: 1;
+    padding: 2rem;
+    overflow-y: auto;
+}
+
+.welcome-message {
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    color: white;
+    padding: 3rem;
+    border-radius: 8px;
+    margin-bottom: 2rem;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+}
+
+.welcome-message h2 {
+    font-size: 2rem;
+    margin-bottom: 1rem;
+}
+
+.welcome-message p {
+    font-size: 1.1rem;
+    opacity: 0.9;
+    margin-bottom: 0.5rem;
+}
+
+/* Test Suite Container */
+.test-suite {
+    margin-bottom: 2rem;
+}
+
+.suite-header {
+    background: var(--bg-cell);
+    padding: 1rem 1.5rem;
+    border-radius: 8px 8px 0 0;
+    border: 1px solid var(--border);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    cursor: pointer;
+    transition: all 0.2s;
+}
+
+.suite-header:hover {
+    background: #E8F0FE;
+}
+
+.suite-title {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+}
+
+.suite-icon {
+    font-size: 1.5rem;
+}
+
+.suite-info h3 {
+    font-size: 1.1rem;
+    font-weight: 500;
+    margin-bottom: 0.25rem;
+}
+
+.suite-meta {
+    font-size: 0.85rem;
+    color: var(--text-secondary);
+}
+
+.suite-actions {
+    display: flex;
+    gap: 0.5rem;
+}
+
+.btn-run {
+    padding: 0.5rem 1rem;
+    background: var(--colab-green);
+    color: white;
+    border: none;
+    border-radius: 4px;
+    cursor: pointer;
+    font-size: 0.875rem;
+    transition: all 0.2s;
+}
+
+.btn-run:hover {
+    background: #0B8043;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.2);
+}
+
+.btn-expand {
+    padding: 0.5rem 1rem;
+    background: white;
+    color: var(--text-primary);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    cursor: pointer;
+    font-size: 0.875rem;
+    transition: all 0.2s;
+}
+
+.btn-expand:hover {
+    background: var(--bg-cell);
+}
+
+/* Test Cell */
+.test-cell {
+    border: 1px solid var(--border);
+    border-top: none;
+    background: white;
+    margin-bottom: 0;
+    transition: all 0.3s;
+}
+
+.test-cell:last-child {
+    border-radius: 0 0 8px 8px;
+}
+
+.cell-header {
+    padding: 1rem 1.5rem;
+    background: white;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    cursor: pointer;
+    transition: all 0.2s;
+    border-left: 4px solid transparent;
+}
+
+.cell-header:hover {
+    background: var(--bg-cell);
+}
+
+.cell-header.pass {
+    border-left-color: var(--pass-color);
+}
+
+.cell-header.fail {
+    border-left-color: var(--fail-color);
+}
+
+.cell-header.running {
+    border-left-color: var(--running-color);
+}
+
+.cell-header.pending {
+    border-left-color: var(--pending-color);
+}
+
+.cell-title {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+}
+
+.cell-status-icon {
+    font-size: 1.2rem;
+}
+
+.cell-name {
+    font-size: 0.95rem;
+    font-weight: 500;
+}
+
+.cell-meta {
+    display: flex;
+    gap: 1rem;
+    align-items: center;
+    font-size: 0.85rem;
+    color: var(--text-secondary);
+}
+
+.cell-time {
+    padding: 0.25rem 0.5rem;
+    background: var(--bg-cell);
+    border-radius: 4px;
+}
+
+/* Cell Content (expandable) */
+.cell-content {
+    max-height: 0;
+    overflow: hidden;
+    transition: max-height 0.3s ease;
+}
+
+.cell-content.expanded {
+    max-height: 2000px;
+}
+
+.cell-section {
+    padding: 1rem 1.5rem;
+    border-top: 1px solid var(--border);
+}
+
+.section-title {
+    font-size: 0.875rem;
+    font-weight: 500;
+    color: var(--text-secondary);
+    margin-bottom: 0.75rem;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+
+/* Code Block */
+.code-block {
+    background: #F8F9FA;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 1rem;
+    font-family: 'Monaco', 'Courier New', monospace;
+    font-size: 0.875rem;
+    overflow-x: auto;
+    margin-bottom: 0.5rem;
+}
+
+.code-line {
+    line-height: 1.6;
+}
+
+.code-comment { color: #6A737D; }
+.code-keyword { color: #D73A49; }
+.code-function { color: #6F42C1; }
+.code-string { color: #032F62; }
+.code-number { color: #005CC5; }
+
+/* Console Output */
+.console-output {
+    background: #1E1E1E;
+    color: #D4D4D4;
+    border-radius: 4px;
+    padding: 1rem;
+    font-family: 'Monaco', 'Courier New', monospace;
+    font-size: 0.85rem;
+    max-height: 300px;
+    overflow-y: auto;
+}
+
+.console-line {
+    margin-bottom: 0.25rem;
+    display: flex;
+    gap: 1rem;
+}
+
+.console-time {
+    color: #858585;
+    flex-shrink: 0;
+}
+
+.console-type-log { color: #4EC9B0; }
+.console-type-error { color: #F48771; }
+.console-type-warn { color: #CE9178; }
+.console-type-info { color: #4FC1FF; }
+
+/* Assertion Result */
+.assertion-result {
+    padding: 1rem;
+    border-radius: 4px;
+    margin-bottom: 0.5rem;
+}
+
+.assertion-result.pass {
+    background: #E6F4EA;
+    border-left: 4px solid var(--pass-color);
+}
+
+.assertion-result.fail {
+    background: #FCE8E6;
+    border-left: 4px solid var(--fail-color);
+}
+
+.assertion-header {
+    font-weight: 500;
+    margin-bottom: 0.5rem;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.assertion-details {
+    font-size: 0.875rem;
+    color: var(--text-secondary);
+    font-family: 'Monaco', 'Courier New', monospace;
+}
+
+/* Diff View */
+.diff-view {
+    background: #F8F9FA;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 0.5rem;
+    margin-top: 0.5rem;
+    font-family: 'Monaco', 'Courier New', monospace;
+    font-size: 0.85rem;
+}
+
+.diff-line {
+    padding: 0.25rem 0.5rem;
+    margin: 0.1rem 0;
+}
+
+.diff-line.add {
+    background: #E6FFED;
+    color: #24292E;
+}
+
+.diff-line.remove {
+    background: #FFEEF0;
+    color: #24292E;
+}
+
+/* Progress Bar */
+.progress-bar {
+    height: 4px;
+    background: #E0E0E0;
+    border-radius: 2px;
+    overflow: hidden;
+    margin: 0.5rem 0;
+}
+
+.progress-fill {
+    height: 100%;
+    background: var(--colab-blue);
+    transition: width 0.3s ease;
+    animation: progress-shimmer 1s infinite;
+}
+
+@keyframes progress-shimmer {
+    0% { opacity: 1; }
+    50% { opacity: 0.6; }
+    100% { opacity: 1; }
+}
+
+/* Console Panel */
+.console-panel {
+    background: white;
+    border-top: 1px solid var(--border);
+    transition: all 0.3s;
+}
+
+.console-header {
+    padding: 0.75rem 1.5rem;
+    background: var(--bg-cell);
+    cursor: pointer;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-weight: 500;
+}
+
+.console-header:hover {
+    background: #E8F0FE;
+}
+
+.console-toggle {
+    background: none;
+    border: none;
+    font-size: 0.875rem;
+    cursor: pointer;
+    transition: transform 0.3s;
+}
+
+.console-panel.collapsed .console-toggle {
+    transform: rotate(-90deg);
+}
+
+.console-content {
+    max-height: 300px;
+    overflow-y: auto;
+    transition: max-height 0.3s;
+}
+
+.console-panel.collapsed .console-content {
+    max-height: 0;
+    overflow: hidden;
+}
+
+.console-log {
+    padding: 1rem 1.5rem;
+    font-family: 'Monaco', 'Courier New', monospace;
+    font-size: 0.85rem;
+}
+
+/* Status Badges */
+.status-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.25rem 0.75rem;
+    border-radius: 12px;
+    font-size: 0.85rem;
+    font-weight: 500;
+}
+
+.status-badge.pass {
+    background: #E6F4EA;
+    color: var(--pass-color);
+}
+
+.status-badge.fail {
+    background: #FCE8E6;
+    color: var(--fail-color);
+}
+
+.status-badge.running {
+    background: #E8F0FE;
+    color: var(--running-color);
+}
+
+.status-badge.pending {
+    background: #FEF7E0;
+    color: var(--pending-color);
+}
+
+/* Loading Spinner */
+.spinner {
+    display: inline-block;
+    width: 16px;
+    height: 16px;
+    border: 2px solid rgba(0,0,0,0.1);
+    border-top-color: var(--colab-blue);
+    border-radius: 50%;
+    animation: spin 0.6s linear infinite;
+}
+
+@keyframes spin {
+    to { transform: rotate(360deg); }
+}
+
+/* Scrollbar */
+::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+}
+
+::-webkit-scrollbar-track {
+    background: var(--bg-cell);
+}
+
+::-webkit-scrollbar-thumb {
+    background: var(--border);
+    border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+    background: var(--text-secondary);
+}
+
+/* Responsive */
+@media (max-width: 1024px) {
+    .test-main {
+        flex-direction: column;
+    }
+
+    .test-sidebar {
+        width: 100%;
+        border-right: none;
+        border-bottom: 1px solid var(--border);
+    }
+}
+

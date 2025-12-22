@@ -1,0 +1,500 @@
+/* ===================================================================
+   WIKIPEDIA-STYLE UNIFIED APPLICATION
+   =================================================================== */
+
+:root {
+    --wiki-blue: #0645ad;
+    --wiki-hover: #0b0080;
+    --bg-primary: #ffffff;
+    --bg-secondary: #f8f9fa;
+    --border: #a2a9b1;
+    --text-primary: #202122;
+    --text-secondary: #54595d;
+    --sidebar-width: 240px;
+}
+
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    font-size: 14px;
+    line-height: 1.6;
+    color: var(--text-primary);
+    background: var(--bg-primary);
+}
+
+/* ============================================================
+   HEADER - Wikipedia-style top bar
+   ============================================================ */
+
+.app-header {
+    background: var(--bg-secondary);
+    border-bottom: 1px solid var(--border);
+    position: sticky;
+    top: 0;
+    z-index: 1000;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+}
+
+.header-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 0.5rem 2rem;
+    border-bottom: 1px solid var(--border);
+}
+
+.logo-area {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+}
+
+.logo {
+    font-size: 1.75rem;
+    font-weight: bold;
+    color: var(--text-primary);
+    text-decoration: none;
+    font-family: Georgia, serif;
+}
+
+.logo-subtitle {
+    font-size: 0.9rem;
+    color: var(--text-secondary);
+    font-style: italic;
+}
+
+.header-actions {
+    display: flex;
+    gap: 1rem;
+    align-items: center;
+}
+
+.search-container {
+    position: relative;
+}
+
+.search-input {
+    width: 300px;
+    padding: 0.5rem 2.5rem 0.5rem 1rem;
+    border: 1px solid var(--border);
+    border-radius: 2px;
+    font-size: 0.95rem;
+}
+
+.search-input:focus {
+    outline: none;
+    border-color: var(--wiki-blue);
+}
+
+.search-button {
+    position: absolute;
+    right: 0;
+    top: 0;
+    bottom: 0;
+    padding: 0 0.75rem;
+    background: none;
+    border: none;
+    cursor: pointer;
+    color: var(--text-secondary);
+}
+
+.header-button {
+    padding: 0.5rem 1rem;
+    background: none;
+    border: 1px solid var(--border);
+    border-radius: 2px;
+    cursor: pointer;
+    font-size: 0.9rem;
+    color: var(--text-primary);
+    transition: all 0.2s;
+}
+
+.header-button:hover {
+    background: var(--bg-primary);
+    border-color: var(--wiki-blue);
+}
+
+/* Navigation Tabs */
+.header-nav {
+    display: flex;
+    padding: 0 2rem;
+    gap: 0.5rem;
+}
+
+.nav-tab {
+    padding: 0.75rem 1.25rem;
+    border: none;
+    background: none;
+    cursor: pointer;
+    border-bottom: 3px solid transparent;
+    color: var(--wiki-blue);
+    font-size: 0.95rem;
+    transition: all 0.2s;
+}
+
+.nav-tab:hover {
+    background: rgba(0,0,0,0.03);
+}
+
+.nav-tab.active {
+    border-bottom-color: var(--wiki-blue);
+    font-weight: 600;
+}
+
+/* ============================================================
+   LAYOUT - Wikipedia 3-column
+   ============================================================ */
+
+.app-layout {
+    display: flex;
+    max-width: 1920px;
+    margin: 0 auto;
+}
+
+/* Left Sidebar - Navigation */
+.sidebar-left {
+    width: var(--sidebar-width);
+    background: var(--bg-secondary);
+    border-right: 1px solid var(--border);
+    height: calc(100vh - 110px);
+    overflow-y: auto;
+    position: sticky;
+    top: 110px;
+}
+
+.sidebar-section {
+    padding: 1rem;
+    border-bottom: 1px solid var(--border);
+}
+
+.sidebar-title {
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: var(--text-secondary);
+    text-transform: uppercase;
+    margin-bottom: 0.75rem;
+    letter-spacing: 0.5px;
+}
+
+.sidebar-menu {
+    list-style: none;
+}
+
+.sidebar-item {
+    margin-bottom: 0.25rem;
+}
+
+.sidebar-link {
+    display: block;
+    padding: 0.5rem 0.75rem;
+    color: var(--wiki-blue);
+    text-decoration: none;
+    border-radius: 2px;
+    transition: all 0.2s;
+}
+
+.sidebar-link:hover {
+    background: rgba(0,0,0,0.03);
+    padding-left: 1rem;
+}
+
+.sidebar-link.active {
+    background: var(--wiki-blue);
+    color: white;
+}
+
+/* Main Content */
+.content-main {
+    flex: 1;
+    min-width: 0;
+    padding: 2rem;
+}
+
+.content-title {
+    font-size: 2rem;
+    font-family: Georgia, serif;
+    font-weight: normal;
+    margin-bottom: 0.5rem;
+    padding-bottom: 0.5rem;
+    border-bottom: 1px solid var(--border);
+}
+
+.content-subtitle {
+    color: var(--text-secondary);
+    font-size: 0.95rem;
+    margin-bottom: 1.5rem;
+}
+
+/* Right Sidebar - Tools & Info */
+.sidebar-right {
+    width: 280px;
+    background: var(--bg-secondary);
+    border-left: 1px solid var(--border);
+    padding: 1.5rem;
+    height: calc(100vh - 110px);
+    overflow-y: auto;
+    position: sticky;
+    top: 110px;
+}
+
+.info-box {
+    background: var(--bg-primary);
+    border: 1px solid var(--border);
+    border-radius: 3px;
+    padding: 1rem;
+    margin-bottom: 1.5rem;
+}
+
+.info-box-title {
+    font-weight: 600;
+    margin-bottom: 0.75rem;
+    padding-bottom: 0.5rem;
+    border-bottom: 1px solid var(--border);
+}
+
+.info-table {
+    width: 100%;
+    font-size: 0.9rem;
+}
+
+.info-table td {
+    padding: 0.4rem 0;
+    vertical-align: top;
+}
+
+.info-table td:first-child {
+    font-weight: 600;
+    width: 40%;
+}
+
+/* ============================================================
+   CONTENT MODULES - Each feature as a module
+   ============================================================ */
+
+.module {
+    display: none;
+}
+
+.module.active {
+    display: block;
+}
+
+/* Module Cards */
+.module-card {
+    background: var(--bg-secondary);
+    border: 1px solid var(--border);
+    border-radius: 3px;
+    padding: 1.5rem;
+    margin-bottom: 1.5rem;
+}
+
+.card-title {
+    font-size: 1.25rem;
+    font-weight: 600;
+    margin-bottom: 1rem;
+    padding-bottom: 0.75rem;
+    border-bottom: 1px solid var(--border);
+}
+
+/* Feature Grid */
+.feature-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+    gap: 1.5rem;
+    margin: 2rem 0;
+}
+
+.feature-card {
+    background: var(--bg-primary);
+    border: 1px solid var(--border);
+    border-radius: 3px;
+    padding: 1.5rem;
+    transition: all 0.2s;
+    cursor: pointer;
+}
+
+.feature-card:hover {
+    box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+    border-color: var(--wiki-blue);
+}
+
+.feature-icon {
+    font-size: 2.5rem;
+    margin-bottom: 1rem;
+}
+
+.feature-title {
+    font-size: 1.1rem;
+    font-weight: 600;
+    margin-bottom: 0.5rem;
+}
+
+.feature-description {
+    font-size: 0.9rem;
+    color: var(--text-secondary);
+}
+
+/* Buttons */
+.btn {
+    padding: 0.5rem 1rem;
+    border: 1px solid var(--border);
+    border-radius: 2px;
+    background: var(--bg-primary);
+    color: var(--text-primary);
+    cursor: pointer;
+    font-size: 0.9rem;
+    transition: all 0.2s;
+    text-decoration: none;
+    display: inline-block;
+}
+
+.btn:hover {
+    background: var(--bg-secondary);
+}
+
+.btn-primary {
+    background: var(--wiki-blue);
+    color: white;
+    border-color: var(--wiki-blue);
+}
+
+.btn-primary:hover {
+    background: var(--wiki-hover);
+}
+
+/* Embedded iframes for demos */
+.demo-frame {
+    width: 100%;
+    height: calc(100vh - 250px);
+    border: 1px solid var(--border);
+    border-radius: 3px;
+    background: white;
+}
+
+/* Table of Contents */
+.toc {
+    list-style: none;
+    font-size: 0.9rem;
+}
+
+.toc li {
+    margin: 0.5rem 0;
+}
+
+.toc a {
+    color: var(--wiki-blue);
+    text-decoration: none;
+}
+
+.toc a:hover {
+    text-decoration: underline;
+}
+
+/* Status Indicators */
+.status-indicator {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.25rem 0.75rem;
+    background: var(--bg-secondary);
+    border-radius: 12px;
+    font-size: 0.85rem;
+}
+
+.status-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #00c853;
+}
+
+/* Badges */
+.badge {
+    display: inline-block;
+    padding: 0.25rem 0.5rem;
+    background: var(--bg-secondary);
+    border: 1px solid var(--border);
+    border-radius: 3px;
+    font-size: 0.8rem;
+    font-weight: 600;
+}
+
+/* Notice Box */
+.notice-box {
+    background: #fef6e7;
+    border: 1px solid #f0e5c8;
+    border-left: 3px solid #ff9500;
+    border-radius: 3px;
+    padding: 1rem;
+    margin: 1.5rem 0;
+}
+
+/* Search Results */
+.search-results {
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
+    background: white;
+    border: 1px solid var(--border);
+    border-top: none;
+    max-height: 400px;
+    overflow-y: auto;
+    display: none;
+    box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+    z-index: 1000;
+}
+
+.search-results.show {
+    display: block;
+}
+
+.search-result-item {
+    padding: 0.75rem 1rem;
+    border-bottom: 1px solid var(--border);
+    cursor: pointer;
+}
+
+.search-result-item:hover {
+    background: var(--bg-secondary);
+}
+
+.result-title {
+    font-weight: 600;
+    color: var(--wiki-blue);
+    margin-bottom: 0.25rem;
+}
+
+.result-snippet {
+    font-size: 0.85rem;
+    color: var(--text-secondary);
+}
+
+/* Responsive */
+@media (max-width: 1024px) {
+    .sidebar-right {
+        display: none;
+    }
+}
+
+@media (max-width: 768px) {
+    .app-layout {
+        flex-direction: column;
+    }
+
+    .sidebar-left {
+        width: 100%;
+        height: auto;
+        position: relative;
+    }
+
+    .search-input {
+        width: 200px;
+    }
+}
+
