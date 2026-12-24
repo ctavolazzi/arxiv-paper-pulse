@@ -52,6 +52,8 @@ def mock_summarize_selected_papers(monkeypatch):
         return selected_papers
 
     monkeypatch.setattr(ArxivSummarizer, "summarize_selected_papers", mock_summarize)
+    # The CLI requests final synthesis separately after article selection.
+    monkeypatch.setattr(ArxivSummarizer, "generate_final_briefing", lambda self, **kwargs: None)
 
 def test_cli_select_all_articles(monkeypatch, tmp_path, mock_fetch_raw_data, mock_summarize_selected_papers, capsys):
     """Test selecting all articles via the 'all' keyword."""

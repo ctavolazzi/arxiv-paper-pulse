@@ -353,9 +353,8 @@ async def search_papers(
 ):
     """Search arXiv papers without full summarization (faster)"""
     try:
-        summarizer = get_summarizer(max_results=max_results, query=query)
-        # Just fetch raw data without summarization
-        raw_data = summarizer.fetch_raw_data(force_pull=True)
+        reader = ArxivSummarizer(max_results=max_results, query=query)
+        raw_data = reader.fetch_raw_data(force_pull=True)
         return {
             "status": "success",
             "count": len(raw_data),

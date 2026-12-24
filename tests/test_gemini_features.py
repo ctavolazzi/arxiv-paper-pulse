@@ -16,7 +16,7 @@ from arxiv_paper_pulse.tools import ArxivToolHandler, define_arxiv_tools
 @pytest.fixture
 def mock_gemini_client():
     """Mock Gemini client for testing"""
-    with patch('arxiv_paper_pulse.core.genai.Client') as mock_client_class:
+    with patch('google.genai.Client') as mock_client_class:
         mock_client = Mock()
         mock_client_class.return_value = mock_client
 
@@ -61,8 +61,8 @@ def sample_paper():
 @pytest.fixture
 def summarizer(mock_gemini_client):
     """Create ArxivSummarizer instance with mocked client"""
-    with patch.dict('os.environ', {'GEMINI_API_KEY': 'test_key'}):
-        return ArxivSummarizer(max_results=5, query="cat:cs.AI")
+    with patch('arxiv_paper_pulse.config.GEMINI_API_KEY', 'test_key'):
+        yield ArxivSummarizer(max_results=5, query="cat:cs.AI")
 
 
 class TestPDFProcessing:
@@ -125,7 +125,7 @@ class TestStructuredOutput:
 
         results = Results(
             key_findings=["finding1"],
-            performance_metrics={"accuracy": 0.95}
+            performance_metrics=["Accuracy: 95%"]
         )
 
         analysis = PaperAnalysis(
@@ -139,6 +139,7 @@ class TestStructuredOutput:
         )
 
         assert analysis.problem_statement == "Test problem"
+        assert analysis.results.performance_metrics == ["Accuracy: 95%"]
         assert analysis.relevance_score == 8
         assert len(analysis.contributions) == 1
 
@@ -199,13 +200,14 @@ class TestURLContext:
         """Test URL context tool usage"""
         mock_response = Mock()
         mock_response.text = "Summary from URL"
+        mock_response.candidates = []
         mock_gemini_client.models.generate_content.return_value = mock_response
 
         result = summarizer.gemini_summarize_with_url_context(
             "https://arxiv.org/abs/2301.12345"
         )
 
-        assert "Summary" in result or "Error" in result
+        assert result == "Summary from URL"
 
 
 class TestEmbeddings:

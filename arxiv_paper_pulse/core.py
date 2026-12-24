@@ -7,9 +7,7 @@ from pathlib import Path
 from datetime import datetime
 from . import config
 from .utils import get_unique_id
-from .models import PaperAnalysis, Methodology, Results, ComparativeAnalysis
-from google import genai
-from google.genai import types
+from .models import PaperAnalysis, ComparativeAnalysis
 
 class ArxivSummarizer:
     """
@@ -31,9 +29,8 @@ class ArxivSummarizer:
         self.query = query
         self.use_caching = use_caching if use_caching is not None else config.USE_CONTEXT_CACHING
         self._cached_contexts = {}  # Store cache names/URIs
-        self._ensure_directories()
-        self._initialize_gemini()
-        self.initialize_briefing_file()
+        self.client = None
+        self.briefing_file = None
 
     def _select_optimal_model(self, query, max_results):
         """
@@ -58,15 +55,14 @@ class ArxivSummarizer:
         # Default to balanced model
         return config.MODELS["balanced"]
 
-    def _ensure_directories(self):
-        Path(config.RAW_DATA_DIR).mkdir(parents=True, exist_ok=True)
-        Path(config.SUMMARY_DIR).mkdir(parents=True, exist_ok=True)
-        Path(config.BRIEFING_DIR).mkdir(parents=True, exist_ok=True)
-
     def _initialize_gemini(self):
+        """Validate configuration outside model error handlers and reuse the client."""
+        if self.client is not None:
+            return
         if not config.GEMINI_API_KEY:
-            raise ValueError("GEMINI_API_KEY not found in environment. Please set it in your .env file.")
-        # Client can auto-detect from GEMINI_API_KEY env var, but we pass it explicitly for clarity
+            raise ValueError("GEMINI_API_KEY is required for Gemini analysis. Set it in the environment or .env before import.")
+        from google import genai
+
         self.client = genai.Client(api_key=config.GEMINI_API_KEY)
         print(f"Using Gemini model: {self.model}")
 
@@ -92,6 +88,7 @@ class ArxivSummarizer:
         else:
             raise ValueError("Paper must have 'entry_id' or 'url' field")
 
+        self._initialize_gemini()
         # Construct PDF URL
         pdf_url = f"https://arxiv.org/pdf/{paper_id}.pdf"
 
@@ -131,6 +128,7 @@ class ArxivSummarizer:
             uploaded_file: File object from upload
             max_wait_time: Maximum time to wait in seconds (default 5 minutes)
         """
+        self._initialize_gemini()
         start_time = time.time()
         while time.time() - start_time < max_wait_time:
             file_info = self.client.files.get(name=uploaded_file.name)
@@ -161,6 +159,7 @@ class ArxivSummarizer:
         if not self.use_caching:
             return None
 
+        self._initialize_gemini()
         ttl = ttl_seconds or config.CACHE_TTL_SECONDS
         ttl_str = f"{ttl}s"
 
@@ -195,6 +194,7 @@ class ArxivSummarizer:
         if not self.use_caching:
             return None
 
+        self._initialize_gemini()
         cache_key = self._get_cache_key(paper)
 
         # Check if we already have a cache for this paper
@@ -235,12 +235,17 @@ class ArxivSummarizer:
         Sets up the document with proper formatting and headers.
         """
         timestamp = datetime.now().strftime("%Y-%m-%d_%H%M%S")
-        self.briefing_file = Path(config.BRIEFING_DIR) / f"{timestamp}_briefing.md"
+        directory = Path(config.BRIEFING_DIR)
+        directory.mkdir(parents=True, exist_ok=True)
+        self.briefing_file = directory / f"{timestamp}_briefing.md"
+        if self.briefing_file.exists():
+            # Keep same-second reports distinct and sortable by the API.
+            self.briefing_file = directory / f"{timestamp}_extra_{datetime.now():%f}_briefing.md"
 
         search_query = self.query.replace(":", "_").replace(" ", "_")
         current_date = datetime.now().strftime("%Y-%m-%d")
 
-        with open(self.briefing_file, "w") as f:
+        with open(self.briefing_file, "x") as f:
             f.write(f"# ArXiv Research Briefing: {search_query}\n\n")
             f.write(f"**Date:** {current_date}\n\n")
             f.write(f"**Search Query:** `{self.query}`\n\n")
@@ -266,6 +271,8 @@ class ArxivSummarizer:
             paper_id = paper['url'].split('/')[-1]
             url = f"https://arxiv.org/abs/{paper_id}"
 
+        if self.briefing_file is None:
+            self.initialize_briefing_file()
         # Create a well-formatted markdown section for the paper
         with open(self.briefing_file, "a") as f:
             # Article header with title and link
@@ -317,8 +324,13 @@ class ArxivSummarizer:
             format_type: Briefing format - "executive", "technical", or "visual"
         """
         import re
+        self._initialize_gemini()
+        from google.genai import types
+
         print(f"Creating final comprehensive briefing (format: {format_type})...")
 
+        if self.briefing_file is None:
+            self.initialize_briefing_file()
         with open(self.briefing_file, "r") as f:
             content = f.read()
 
@@ -389,29 +401,24 @@ Format for easy visualization and data extraction."""
                 contents=synthesis_prompt,
                 config=gen_config
             )
-
-            if use_structured_output:
-                # Parse structured output
-                if hasattr(response, 'parsed') and response.parsed:
-                    structured_data = response.parsed
-                else:
-                    import json
-                    structured_data = json.loads(response.text)
-
-                # Write structured briefing
-                briefing_json_path = self.briefing_file.with_suffix('.json')
-                with open(briefing_json_path, "w") as f:
-                    json.dump(structured_data.model_dump() if hasattr(structured_data, 'model_dump') else structured_data,
-                             f, indent=2)
-                print(f"Structured briefing saved to: {briefing_json_path}")
-
-                # Also create markdown version from structured data
-                final_synthesis = self._format_structured_briefing(structured_data)
-            else:
-                final_synthesis = response.text.strip()
-
         except Exception as e:
-            final_synthesis = f"Error generating synthesis: {str(e)}"
+            raise RuntimeError(
+                "Gemini briefing synthesis failed. Check model access and configuration."
+            ) from e
+
+        if use_structured_output:
+            structured_data = getattr(response, "parsed", None)
+            if structured_data is None:
+                structured_data = json.loads(response.text)
+            final_synthesis = self._format_structured_briefing(structured_data)
+
+            briefing_json_path = self.briefing_file.with_suffix('.json')
+            with open(briefing_json_path, "w") as f:
+                json.dump(structured_data.model_dump() if hasattr(structured_data, 'model_dump') else structured_data,
+                          f, indent=2)
+            print(f"Structured briefing saved to: {briefing_json_path}")
+        else:
+            final_synthesis = response.text.strip()
 
         final_synthesis = re.sub(r"<think>.*?</think>", "", final_synthesis, flags=re.DOTALL)
 
@@ -468,7 +475,7 @@ Format for easy visualization and data extraction."""
         print("Fetching new data from arXiv...")
         search = arxiv.Search(query=self.query, max_results=self.max_results,
                               sort_by=arxiv.SortCriterion.SubmittedDate)
-        client = arxiv.Client()
+        client = arxiv.Client(page_size=min(self.max_results or 100, 100))
         papers = list(client.results(search))
 
         data = []
@@ -484,6 +491,7 @@ Format for easy visualization and data extraction."""
             paper_data["id"] = get_unique_id(paper_data)
             data.append(paper_data)
 
+        raw_dir.mkdir(parents=True, exist_ok=True)
         file_path = self._create_file_path(raw_dir, "raw")
         with open(file_path, "w") as f:
             json.dump(data, f, indent=4)
@@ -505,10 +513,16 @@ Format for easy visualization and data extraction."""
                 print(f"Loading summaries from {existing}")
                 with open(existing, "r") as f:
                     return json.load(f)
+        self._initialize_gemini()
         raw_data = self.fetch_raw_data(force_pull=force_pull)
+        if not raw_data:
+            return []
+        summary_dir.mkdir(parents=True, exist_ok=True)
         for i, paper in enumerate(raw_data, start=1):
             print(f"Summarizing paper {i}/{len(raw_data)}: {paper['title']}")
             paper["summary"] = self.ollama_summarize(paper["abstract"])
+            if not summaries:
+                self.initialize_briefing_file()
             summaries.append(paper)
             with open(summary_file_path, "w") as f:
                 json.dump(summaries, f, indent=4)
@@ -526,14 +540,18 @@ Format for easy visualization and data extraction."""
         summary_file_path = self._create_file_path(summary_dir, "summary")
         summaries = []
 
-        # Initialize a new briefing file
-        self.initialize_briefing_file()
+        if not selected_papers:
+            return []
+        self._initialize_gemini()
+        summary_dir.mkdir(parents=True, exist_ok=True)
 
         for i, paper in enumerate(selected_papers, start=1):
             print(f"Summarizing paper {i}/{len(selected_papers)}: {paper['title']}")
             # Only summarize if not already present in paper dict
             if "summary" not in paper:
                 paper["summary"] = self.ollama_summarize(paper["abstract"])
+            if not summaries:
+                self.initialize_briefing_file()
             summaries.append(paper)
             with open(summary_file_path, "w") as f:
                 json.dump(summaries, f, indent=4)
@@ -559,6 +577,9 @@ Format for easy visualization and data extraction."""
         Returns:
             str: The summary text, or generator if use_streaming=True
         """
+        self._initialize_gemini()
+        from google.genai import types
+
         if not use_pdf:
             return self.gemini_summarize(paper.get("abstract", ""), use_streaming=use_streaming)
 
@@ -631,6 +652,9 @@ Analyze the full paper including figures, tables, and equations when available."
         Returns:
             str or PaperAnalysis: The summary text, structured analysis, or generator if use_streaming=True
         """
+        self._initialize_gemini()
+        from google.genai import types
+
         # System instruction for better guidance (moved from prompt template)
         system_instruction = """You are an expert scientific research analyst specializing in AI and physics papers.
 Your role is to provide comprehensive, insightful analyses that help readers understand:
@@ -716,48 +740,10 @@ Focus on clarity, depth, and practical relevance. Write in a professional yet ac
                 else:
                     return response.text.strip()
         except Exception as e:
-            error_msg = str(e)
-            # Provide more helpful error messages
-            if "quota" in error_msg.lower() or "rate" in error_msg.lower():
-                error_text = f"Error: API rate limit or quota exceeded. Please try again later.\nDetails: {error_msg}"
-                if use_structured_output:
-                    # Return error in structured format
-                    return PaperAnalysis(
-                        problem_statement=error_text,
-                        methodology=Methodology(approach="", datasets=[], metrics=[]),
-                        results=Results(key_findings=[], performance_metrics=[], comparisons=[]),
-                        contributions=[],
-                        limitations=["API error occurred"],
-                        future_work=[],
-                        relevance_score=1
-                    )
-                return error_text
-            elif "invalid" in error_msg.lower() or "400" in error_msg:
-                error_text = f"Error: Invalid API request. Check your API key and model name.\nDetails: {error_msg}"
-                if use_structured_output:
-                    return PaperAnalysis(
-                        problem_statement=error_text,
-                        methodology=Methodology(approach="", datasets=[], metrics=[]),
-                        results=Results(key_findings=[], performance_metrics=[], comparisons=[]),
-                        contributions=[],
-                        limitations=["Invalid request"],
-                        future_work=[],
-                        relevance_score=1
-                    )
-                return error_text
-            else:
-                error_text = f"Error generating summary: {error_msg}"
-                if use_structured_output:
-                    return PaperAnalysis(
-                        problem_statement=error_text,
-                        methodology=Methodology(approach="", datasets=[], metrics=[]),
-                        results=Results(key_findings=[], performance_metrics=[], comparisons=[]),
-                        contributions=[],
-                        limitations=["Processing error"],
-                        future_work=[],
-                        relevance_score=1
-                    )
-                return error_text
+            # Callers persist returned values as findings. Never return an error as data.
+            raise RuntimeError(
+                "Gemini summary failed. Check GEMINI_API_KEY, model access and quota."
+            ) from e
 
     def analyze_multiple_papers(self, papers_list, use_structured_output=False):
         """
@@ -773,6 +759,9 @@ Focus on clarity, depth, and practical relevance. Write in a professional yet ac
         """
         if len(papers_list) == 0:
             return "No papers provided for analysis."
+
+        self._initialize_gemini()
+        from google.genai import types
 
         print(f"Analyzing {len(papers_list)} papers together using long context...")
 
@@ -874,6 +863,9 @@ For each paper, briefly note: {', '.join([p.get('title', 'Unknown')[:50] for p i
         Returns:
             str: The summary text
         """
+        self._initialize_gemini()
+        from google.genai import types
+
         # Construct full URL if needed
         if not paper_url.startswith("http"):
             if "/" in paper_url:
@@ -914,7 +906,7 @@ If grounding is enabled, also provide context on recent developments and real-wo
 
             # Extract URL context metadata if available
             url_metadata = None
-            if hasattr(response, 'candidates') and len(response.candidates) > 0:
+            if getattr(response, 'candidates', None):
                 candidate = response.candidates[0]
                 if hasattr(candidate, 'url_context_metadata'):
                     url_metadata = candidate.url_context_metadata
@@ -922,4 +914,4 @@ If grounding is enabled, also provide context on recent developments and real-wo
 
             return response.text.strip()
         except Exception as e:
-            return f"Error using URL context: {str(e)}"
+            raise RuntimeError("Gemini URL summary failed. Check model access and configuration.") from e

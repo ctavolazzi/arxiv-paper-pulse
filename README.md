@@ -35,9 +35,44 @@ Clone the repository, then install locally:
 pip install .
 ```
 
+### Retrieve a paper without a Gemini key
+
+Install the project with the command above. It includes `arxiv` and the normal project dependencies, including `google-genai`. This Python path does not import the Gemini SDK or create a model client.
+
+```python
+from arxiv_paper_pulse import ArxivSummarizer
+reader = ArxivSummarizer(query="cat:cs.RO", max_results=1)
+papers = reader.fetch_raw_data(force_pull=True)
+```
+
+Each call fetches fresh results, even with `force_pull=False`. Open the printed path under `arxiv_paper_pulse/data/raw/YYYY-MM-DD_HHMMSS_raw.json` relative to the working directory. The file contains the returned list. Searches leave summaries and briefings untouched.
+
+With the API running, `POST /api/search?query=cat%3Acs.RO&max_results=1` returns `status`, `count` and `papers` without credentials. An empty search succeeds with zero papers. An upstream failure returns HTTP 500 with `detail`.
+
+### Verify retrieval
+
+From the checkout in Bash with Python 3.12, create a disposable environment and run the focused offline tests. Disabling dotenv requires `python-dotenv>=1.2`. The GUI retry tests need Python with Tkinter installed and run without a display.
+
+```bash
+python -m venv .venv
+source .venv/bin/activate
+python -m pip install -e . 'pytest>=8.3.4,<9' 'python-dotenv>=1.2'
+env -u GEMINI_API_KEY -u GOOGLE_API_KEY PYTHON_DOTENV_DISABLED=1 BEEHIIV_AUTO_POLL=false \
+  python -m pytest -q tests/test_{retrieval,core,dataportal,cli_article_selection,gui_crawl}.py \
+  tests/test_api_endpoints.py::TestBasicEndpoints \
+  tests/test_briefing.py::{test_initialize_briefing_file,test_update_briefing_report,test_markdown_formatting} \
+  tests/test_gemini_features.py::{TestModelSelection,TestPDFProcessing,TestStructuredOutput,TestContextCaching,TestMultiPaperAnalysis,TestURLContext}
+```
+
+For an opt-in live check, run this once in the same environment. It requests one paper, compares the saved JSON and checks for extra files in a temporary directory. Allow at least three seconds between arXiv requests and use one connection at a time.
+
+```bash
+env -u GEMINI_API_KEY -u GOOGLE_API_KEY PYTHON_DOTENV_DISABLED=1 timeout 90 python tests/live_retrieval.py
+```
+
 ### Environment Setup
 
-Create a `.env` file in the project root:
+Gemini summaries and other model operations require `GEMINI_API_KEY`. Configuration reads the environment at import time. Before starting Python, export the key or create a `.env` file in the project root.
 
 ```bash
 GEMINI_API_KEY=your_api_key_here
