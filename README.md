@@ -49,6 +49,28 @@ Each call fetches fresh results, even with `force_pull=False`. Open the printed 
 
 With the API running, `POST /api/search?query=cat%3Acs.RO&max_results=1` returns `status`, `count` and `papers` without credentials. An empty search succeeds with zero papers. An upstream failure returns HTTP 500 with `detail`.
 
+### Opt into enriched metadata and compare papers
+
+The default (schema 1) keeps exactly `id`, `entry_id`, `title`, `published`, `url`, `abstract` and `query`. To add metadata, pass the integer keyword `schema_version=2` or call `POST /api/search?query=cat%3Acs.RO&max_results=3&schema_version=2`. Unsupported values raise `ValueError` in Python or return HTTP 422. Both schemas save the same array they return. If a filename already exists, the writer inserts a sequence such as `_seq000001` before `_raw.json`.
+
+```python
+from arxiv_paper_pulse import ArxivSummarizer
+from arxiv_paper_pulse.paper_identity import analyze_papers
+
+reader = ArxivSummarizer(query="cat:cs.RO", max_results=3)
+papers = reader.fetch_raw_data(schema_version=2)
+view = analyze_papers(papers, source="robotics")
+print(len(view["observations"]), len(view["papers"]), len(view["revisions"]))
+for paper_id, observation in view["latest"].items():
+    print(paper_id, observation["version_id"], observation["record"]["title"])
+```
+
+Schema 2 adds `schema_version`, `source` (`arxiv`), ordered `authors`, `categories`, `primary_category`, `updated`, `doi`, `journal_ref`, `comment`, `pdf_url`, `canonical_url`, `retrieved_at` and four identity fields. For `2501.12345v2`, these are `arxiv_id="2501.12345"`, `paper_id="arxiv:2501.12345"`, `version=2` and `version_id="arxiv:2501.12345v2"`. The canonical link points to the observed abstract. New timestamps use UTC ISO 8601. Missing scalars are null and missing lists are empty. Enrichment uses the existing result without additional requests.
+
+To compare with selected snapshots, pass an ordered sequence of (label, records) pairs as `history`. For example, given a loaded earlier JSON array named `prior`, use `analyze_papers(papers, source="today", history=[("yesterday", prior)])`. The view includes the supplied history followed by the batch. Each observation retains its snapshot, zero-based position, query, retrieval time when available, copied record and classification. Filter on `snapshot` to inspect just the new batch. No archive is scanned or rewritten.
+
+The maps retain the first observation per paper and per known revision. `latest` selects the highest observed numeric revision per paper. An unversioned row can establish paper identity but never supplies a guessed revision. Contradictory identifiers remain separate. Raw search and Data Portal counts always include repeats. See [identity rules and verification](./_work_efforts_/00-09_project_management/00_organization/00.17_scientific_paper_identity.md) for classification and tie-breaking.
+
 ### Verify retrieval
 
 From the checkout in Bash with Python 3.12, create a disposable environment and run the focused offline tests. Disabling dotenv requires `python-dotenv>=1.2`. The GUI retry tests need Python with Tkinter installed and run without a display.
@@ -58,7 +80,7 @@ python -m venv .venv
 source .venv/bin/activate
 python -m pip install -e . 'pytest>=8.3.4,<9' 'python-dotenv>=1.2'
 env -u GEMINI_API_KEY -u GOOGLE_API_KEY PYTHON_DOTENV_DISABLED=1 BEEHIIV_AUTO_POLL=false \
-  python -m pytest -q tests/test_{retrieval,core,dataportal,cli_article_selection,gui_crawl}.py \
+  python -m pytest -q tests/test_{retrieval,paper_identity,core,dataportal,cli_article_selection,gui_crawl}.py \
   tests/test_api_endpoints.py::TestBasicEndpoints \
   tests/test_briefing.py::{test_initialize_briefing_file,test_update_briefing_report,test_markdown_formatting} \
   tests/test_gemini_features.py::{TestModelSelection,TestPDFProcessing,TestStructuredOutput,TestContextCaching,TestMultiPaperAnalysis,TestURLContext}
@@ -68,6 +90,12 @@ For an opt-in live check, run this once in the same environment. It requests one
 
 ```bash
 env -u GEMINI_API_KEY -u GOOGLE_API_KEY PYTHON_DOTENV_DISABLED=1 timeout 90 python tests/live_retrieval.py
+```
+
+To check schema 2, run the following command once. It requests up to three robotics papers and checks links, revisions, metadata, UTC times and the saved array. Leave at least three seconds between live checks.
+
+```bash
+env -u GEMINI_API_KEY -u GOOGLE_API_KEY PYTHON_DOTENV_DISABLED=1 timeout 90 python tests/live_metadata.py
 ```
 
 ### Environment Setup

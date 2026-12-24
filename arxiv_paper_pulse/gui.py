@@ -9,6 +9,14 @@ from arxiv_paper_pulse import config
 # Only successful summaries count as processed across crawls.
 pulled_article_ids = set()
 
+
+def _updated_utc(value):
+    parsed = parse_date(value)
+    if parsed.tzinfo is None:
+        return parsed.replace(tzinfo=datetime.timezone.utc)
+    return parsed.astimezone(datetime.timezone.utc)
+
+
 def check_total(query, recent_days):
     """
     Paginates through results in batches (100 at a time) for the given query,
@@ -28,7 +36,7 @@ def check_total(query, recent_days):
         start = 0
         per_page = 100  # Batch size
         total_filtered = 0
-        now = datetime.datetime.utcnow()
+        now = datetime.datetime.now(datetime.timezone.utc)
 
         while True:
             params = {
@@ -46,7 +54,7 @@ def check_total(query, recent_days):
             for entry in feed.entries:
                 updated_str = entry.get("updated")
                 if updated_str:
-                    paper_date = parse_date(updated_str)
+                    paper_date = _updated_utc(updated_str)
                     if (now - paper_date).days <= recent_days:
                         total_filtered += 1
                     else:
@@ -70,11 +78,11 @@ def run_crawl(query, max_results, model_name, recent_days, output_area, status_l
             # Apply date filtering if recent_days > 0
             if recent_days > 0:
                 filtered_data = []
-                now = datetime.datetime.utcnow()
+                now = datetime.datetime.now(datetime.timezone.utc)
                 for paper in raw_data:
                     updated_str = paper.get("updated")
                     if updated_str:
-                        paper_date = parse_date(updated_str)
+                        paper_date = _updated_utc(updated_str)
                         if (now - paper_date).days <= recent_days:
                             filtered_data.append(paper)
                 raw_data = filtered_data

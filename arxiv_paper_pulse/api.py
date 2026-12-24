@@ -22,7 +22,7 @@ from .self_playing_game import SelfDesigningGame
 from .article_generator import generate_article
 from .beehiiv_reader import BeehiivReader, get_stored_articles
 from pydantic import BaseModel
-from typing import List, Optional
+from typing import List, Literal, Optional
 from .dataportal import (
     ingest_all,
     fetch_topics,
@@ -349,12 +349,13 @@ async def get_available(query: str = "cat:cs.AI"):
 @app.post("/api/search")
 async def search_papers(
     query: str = "cat:cs.AI",
-    max_results: int = 20
+    max_results: int = 20,
+    schema_version: Literal["1", "2"] = "1",
 ):
-    """Search arXiv papers without full summarization (faster)"""
+    """Search arXiv without model work. Opt into additional metadata with schema_version=2."""
     try:
         reader = ArxivSummarizer(max_results=max_results, query=query)
-        raw_data = reader.fetch_raw_data(force_pull=True)
+        raw_data = reader.fetch_raw_data(force_pull=True, schema_version=int(schema_version))
         return {
             "status": "success",
             "count": len(raw_data),

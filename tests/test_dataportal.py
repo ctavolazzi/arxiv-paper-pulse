@@ -128,3 +128,22 @@ async def test_dataportal_api_endpoints(dataportal_env):
         assert summary_response.status_code == 200
         assert summary_response.json()["indicator_summary"]
 
+
+
+def test_mixed_schema_observations(dataportal_env):
+    from arxiv_paper_pulse.paper_identity import analyze_papers
+
+    raw = dataportal_env["raw"]
+    url = "http://arxiv.org/abs/2501.12345v2"
+    old = dict(id=url, url=url, entry_id=url, query="one", title="A",
+               published="2025-01-01", abstract="Research")
+    new = dict(old, schema_version=2, source="arxiv", query="two", arxiv_id="2501.12345",
+               paper_id="arxiv:2501.12345", version=2, version_id="arxiv:2501.12345v2")
+    (raw / "sample_raw.json").write_text(json.dumps([old]))
+    (raw / "second_raw.json").write_text(json.dumps([new, new]))
+    assert dataportal.ingest_all(refresh=True)["arxiv_raw"] == 3
+    with dataportal.get_connection() as conn:
+        assert conn.execute("SELECT count(*) FROM records WHERE dataset_id='arxiv_raw'").fetchone()[0] == 3
+    view = analyze_papers([new, new], source="second_raw.json", history=[("sample_raw.json", [old])])
+    assert len(view["papers"]) == len(view["revisions"]) == 1
+    assert len(view["observations"]) == 3
