@@ -1,4 +1,6 @@
-import json
+from datetime import datetime, timezone
+from types import SimpleNamespace
+from unittest.mock import Mock
 from pathlib import Path
 import pytest
 import sys
@@ -9,6 +11,16 @@ from arxiv_paper_pulse.cli import main
 # Override the production directories with temporary ones during tests.
 @pytest.fixture(autouse=True)
 def use_temp_data_dirs(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    paper = SimpleNamespace(
+        entry_id="http://arxiv.org/abs/2501.00001v2", title="Robots",
+        published=datetime(2025, 1, 1, tzinfo=timezone.utc), summary="Abstract",
+    )
+    monkeypatch.setattr("arxiv.Client.results", lambda self, search: iter([paper]))
+    client = Mock()
+    client.models.generate_content.return_value.text = "Fixture analysis"
+    monkeypatch.setattr("google.genai.Client", Mock(return_value=client))
+    monkeypatch.setattr("arxiv_paper_pulse.config.GEMINI_API_KEY", "fixture")
     temp_raw = tmp_path / "raw"
     temp_raw.mkdir()
     temp_summary = tmp_path / "summaries"
@@ -48,7 +60,7 @@ def test_cached_behavior():
     summarizer = ArxivSummarizer(max_results=1)
     # Force pull to create fresh data.
     data_first = summarizer.fetch_raw_data(force_pull=True)
-    # Now, without force_pull, cached data should be loaded.
+    # The same upstream record is fetched even without force_pull.
     data_second = summarizer.fetch_raw_data(force_pull=False)
     assert data_first == data_second
 

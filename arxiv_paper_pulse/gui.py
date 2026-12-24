@@ -535,10 +535,6 @@ class ArxivPulseGUI:
             # Initialize outputs
             summaries = []
 
-            # Initialize a new briefing file
-            self.summarizer.initialize_briefing_file()
-            briefing_path = self.summarizer.briefing_file
-
             # Process each paper
             for i, paper in enumerate(selected_papers, 1):
                 # Update progress
@@ -565,12 +561,13 @@ class ArxivPulseGUI:
             self.root.after(0, lambda: self.status_label.config(text="Generating final synthesis..."))
             self.summarizer.generate_final_briefing()
 
-            # Update UI when complete
+            # The first successful report update creates the briefing.
+            briefing_path = self.summarizer.briefing_file
             self.root.after(0, lambda: self._summarization_complete(briefing_path))
 
         except Exception as e:
             # Show error in main thread
-            self.root.after(0, lambda: messagebox.showerror("Error", f"Error during summarization: {str(e)}"))
+            self.root.after(0, lambda error=str(e): messagebox.showerror("Error", f"Error during summarization: {error}"))
             self.root.after(0, lambda: self.fetch_btn.config(state=tk.NORMAL))
             self.root.after(0, lambda: self.status_label.config(text="Error during summarization"))
 
