@@ -42,3 +42,10 @@ def test_crawl_retries_unfinished_papers(button, monkeypatch, tmp_path):
     assert summarize.call_args_list == [call("A"), call("B"), call("B"), call("C")]
     assert gui.pulled_article_ids == {"A", "B", "C"}
     status.config.assert_called_with(text="Crawl complete.")
+
+
+@pytest.mark.parametrize("timestamp", ["2025-01-01T00:00:00Z", "2025-01-01T00:00:00",
+                                        "2025-01-01T03:00:00+03:00"])
+def test_gui_update_dates(timestamp):
+    from datetime import datetime, timezone
+    assert gui._updated_utc(timestamp) == datetime(2025, 1, 1, tzinfo=timezone.utc)

@@ -4,7 +4,9 @@ import io
 import httpx
 import time
 from pathlib import Path
-from datetime import datetime
+from datetime import datetime, timezone
+from itertools import count
+from .paper_metadata import enrich_record
 from . import config
 from .utils import get_unique_id
 from .models import PaperAnalysis, ComparativeAnalysis
@@ -467,16 +469,17 @@ Format for easy visualization and data extraction."""
 
         return "\n".join(sections) if sections else "Structured analysis complete."
 
-    def fetch_raw_data(self, force_pull=False):
-        """
-        Always fetches fresh data from arXiv, saves it (including the search query in lowercase), and returns it.
-        """
+    def fetch_raw_data(self, force_pull=False, *, schema_version=1):
+        """Fetch fresh arXiv results. Schema 2 adds metadata without grouping."""
+        if type(schema_version) is not int or schema_version not in (1, 2):
+            raise ValueError("schema_version must be 1 or 2")
         raw_dir = Path(config.RAW_DATA_DIR)
         print("Fetching new data from arXiv...")
         search = arxiv.Search(query=self.query, max_results=self.max_results,
                               sort_by=arxiv.SortCriterion.SubmittedDate)
         client = arxiv.Client(page_size=min(self.max_results or 100, 100))
         papers = list(client.results(search))
+        retrieved_at = datetime.now(timezone.utc).isoformat()
 
         data = []
         for paper in papers:
@@ -489,14 +492,26 @@ Format for easy visualization and data extraction."""
                 "query": self.query.lower()  # Store the search term in lowercase
             }
             paper_data["id"] = get_unique_id(paper_data)
+            if schema_version == 2:
+                enrich_record(paper_data, paper, retrieved_at)
             data.append(paper_data)
 
         raw_dir.mkdir(parents=True, exist_ok=True)
-        file_path = self._create_file_path(raw_dir, "raw")
-        with open(file_path, "w") as f:
-            json.dump(data, f, indent=4)
+        file_path = self._save_raw_snapshot(raw_dir, data)
         print(f"Saved raw data to {file_path}")
         return data
+
+    def _save_raw_snapshot(self, raw_dir, data):
+        # Keep the default filename and never truncate a same-second snapshot.
+        path = self._create_file_path(raw_dir, "raw")
+        stem = path.name[:-len("_raw.json")]
+        for sequence in count(1):
+            try:
+                with path.open("x", encoding="utf-8") as output:
+                    json.dump(data, output, indent=4)
+                return path
+            except FileExistsError:
+                path = raw_dir / f"{stem}_seq{sequence:06d}_raw.json"
 
     def summarize_papers(self, force_pull=False):
         """

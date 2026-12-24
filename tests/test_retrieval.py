@@ -214,3 +214,128 @@ def test_rejected_synthesis_preserves_valid_summary(results, rejected_model):
     assert structured["common_themes"] == ["Robotics"]
     assert reader.briefing_file.read_text().startswith(report)
     assert "Robotics" in reader.briefing_file.read_text()
+
+
+@pytest.mark.parametrize("via_api", [False, True])
+def test_enriched_observations(results, via_api, monkeypatch):
+    from arxiv_paper_pulse.paper_identity import analyze_papers
+
+    first = result("2501.12345v2", "Robots")
+    first.authors = [SimpleNamespace(name=n) for n in ("Zoë", "林")]
+    first.categories = ["cs.RO", "cs.AI"]
+    first.primary_category = "cs.RO"
+    first.updated = datetime.fromisoformat("2025-01-02T03:00:00+03:00")
+    first.pdf_url = "http://arxiv.org/pdf/2501.12345v2"
+    first.doi, first.journal_ref, first.comment = "10.1/test", "J", "5 pp."
+    second = result("quant-ph/0201082", "Old")
+    results.return_value = [first, first, second]
+    reader = ArxivSummarizer(query="cat:cs.RO", max_results=3)
+    raw = Path(config.RAW_DATA_DIR)
+    raw.mkdir(parents=True, exist_ok=True)
+    prior = raw / "2025-01-01_000000_raw.json"
+    prior.write_text("[]")
+    monkeypatch.setattr(ArxivSummarizer, "_create_file_path", lambda *args: prior)
+    Path(config.BRIEFING_DIR).mkdir(parents=True, exist_ok=True)
+    (Path(config.BRIEFING_DIR) / "prior.md").write_text("prior")
+    before = reports()
+    if via_api:
+        response = TestClient(api.app).post("/api/search", params={
+            "query": reader.query, "max_results": 3, "schema_version": 2})
+        assert response.status_code == 200
+        papers = response.json()["papers"]
+        assert response.json() == {"count": 3, "status": "success", "papers": papers}
+    else:
+        papers = reader.fetch_raw_data(force_pull=False, schema_version=2)
+    assert results.call_count == 1
+    assert results.call_args.args[0].max_results == 3
+    assert len(papers) == 3 and papers[0] == papers[1]
+    stamp = papers[0]["retrieved_at"]
+    assert datetime.fromisoformat(stamp).tzinfo == timezone.utc
+    assert papers[0] == dict(
+        schema_version=2, source="arxiv", arxiv_id="2501.12345", paper_id="arxiv:2501.12345",
+        version=2, version_id="arxiv:2501.12345v2", authors=["Zoë", "林"],
+        primary_category="cs.RO", categories=first.categories, updated="2025-01-02T00:00:00+00:00",
+        pdf_url=first.pdf_url, canonical_url="https://arxiv.org/abs/2501.12345v2",
+        doi=first.doi, journal_ref="J", comment="5 pp.", retrieved_at=stamp,
+        id=first.entry_id, entry_id=first.entry_id, url=first.entry_id, title="Robots",
+        abstract="Abstract", published=str(first.published), query="cat:cs.ro")
+    last = papers[-1]
+    assert last["authors"] == last["categories"] == []
+    assert last["paper_id"] == "arxiv:quant-ph/0201082"
+    assert all(last[k] is None for k in ("version", "version_id", "doi", "comment",
+                                        "updated", "primary_category", "journal_ref", "pdf_url"))
+    assert len(analyze_papers(papers)["papers"]) == 2
+    assert reports() == before and prior.read_text() == "[]"
+    saved, = set(raw.glob("*_raw.json")) - {prior}
+    assert json.loads(saved.read_text()) == papers
+
+
+def test_invalid_schema_before_fetch(results):
+    for value in [True, 0, 3, "2", None, 2.0]:
+        with pytest.raises(ValueError, match="schema_version"):
+            ArxivSummarizer().fetch_raw_data(schema_version=value)
+    for value in ("0", "3", "bad", "2.0"):
+        assert TestClient(api.app).post("/api/search", params={"schema_version": value}).status_code == 422
+    results.assert_not_called()
+
+
+def test_v2_revisions_keep_distinct_model_keys(results):
+    results.return_value = [result("2501.12345v1", "A"), result("2501.12345v2", "A")]
+    reader = ArxivSummarizer()
+    a, b = reader.fetch_raw_data(schema_version=2)
+    assert a["paper_id"] == b["paper_id"]
+    assert reader._get_cache_key(a) != reader._get_cache_key(b)
+
+
+@pytest.mark.parametrize("via_api", [False, True])
+def test_enriched_empty_then_failure(via_api, results):
+    results.side_effect = [[], RuntimeError("arXiv unavailable")]
+    reader = ArxivSummarizer()
+    client = TestClient(api.app)
+    Path(config.SUMMARY_DIR).mkdir(parents=True)
+    (Path(config.SUMMARY_DIR) / "prior.json").write_text("[]")
+    before = reports()
+    if via_api:
+        response = client.post("/api/search?schema_version=2")
+        assert response.status_code == 200
+        assert response.json() == {"status": "success", "count": 0, "papers": []}
+        error = client.post("/api/search?schema_version=2")
+        assert error.status_code == 500 and error.json() == {"detail": "arXiv unavailable"}
+    else:
+        assert reader.fetch_raw_data(schema_version=2) == []
+        with pytest.raises(RuntimeError, match="arXiv unavailable"):
+            reader.fetch_raw_data(schema_version=2)
+    raw, = Path(config.RAW_DATA_DIR).glob("*_raw.json")
+    assert json.loads(raw.read_text()) == []
+    assert reports() == before and not api.summarizer_cache
+
+
+def test_enriched_identifier_disagreement(results):
+    from arxiv_paper_pulse.paper_identity import analyze_papers
+
+    paper = result("2501.12345v2", "Robots")
+    paper.pdf_url = "https://arxiv.org/pdf/2501.12345v1"
+    results.return_value = [paper]
+    rows = ArxivSummarizer().fetch_raw_data(schema_version=2)
+    assert rows[0]["pdf_url"] == paper.pdf_url and rows[0]["id"] == paper.entry_id
+    assert rows[0]["paper_id"] is rows[0]["version_id"] is rows[0]["canonical_url"] is None
+    obs, = analyze_papers(rows)["observations"]
+    assert obs["classification"] == "unresolved_identity"
+    assert "Contradictory" in obs["reason"]
+
+
+def test_enriched_summaries_preserve_both_versions(results, monkeypatch):
+    results.return_value = [result("2501.12345v1", "A"), result("2501.12345v2", "A")]
+    reader = ArxivSummarizer()
+    rows = reader.fetch_raw_data(schema_version=2)
+    factory = Mock()
+    factory.return_value.models.generate_content.side_effect = [
+        SimpleNamespace(text=s) for s in ("First finding", "Second finding", "Synthesis")]
+    monkeypatch.setattr(config, "GEMINI_API_KEY", "fixture")
+    monkeypatch.setattr("google.genai.Client", factory)
+    reader.summarize_selected_papers(rows)
+    raw, = Path(config.RAW_DATA_DIR).glob("*_raw.json")
+    assert all("summary" not in row for row in json.loads(raw.read_text()))
+    saved, = Path(config.SUMMARY_DIR).glob("*_summary.json")
+    assert [(row["version_id"], row["summary"]) for row in json.loads(saved.read_text())] == [
+        ("arxiv:2501.12345v1", "First finding"), ("arxiv:2501.12345v2", "Second finding")]
