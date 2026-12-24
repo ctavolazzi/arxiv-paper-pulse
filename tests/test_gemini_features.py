@@ -200,13 +200,14 @@ class TestURLContext:
         """Test URL context tool usage"""
         mock_response = Mock()
         mock_response.text = "Summary from URL"
+        mock_response.candidates = []
         mock_gemini_client.models.generate_content.return_value = mock_response
 
         result = summarizer.gemini_summarize_with_url_context(
             "https://arxiv.org/abs/2301.12345"
         )
 
-        assert "Summary" in result or "Error" in result
+        assert result == "Summary from URL"
 
 
 class TestEmbeddings:

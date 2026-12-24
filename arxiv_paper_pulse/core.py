@@ -7,7 +7,7 @@ from pathlib import Path
 from datetime import datetime
 from . import config
 from .utils import get_unique_id
-from .models import PaperAnalysis, Methodology, Results, ComparativeAnalysis
+from .models import PaperAnalysis, ComparativeAnalysis
 
 class ArxivSummarizer:
     """
@@ -401,29 +401,24 @@ Format for easy visualization and data extraction."""
                 contents=synthesis_prompt,
                 config=gen_config
             )
-
-            if use_structured_output:
-                # Parse structured output
-                if hasattr(response, 'parsed') and response.parsed:
-                    structured_data = response.parsed
-                else:
-                    import json
-                    structured_data = json.loads(response.text)
-
-                # Write structured briefing
-                briefing_json_path = self.briefing_file.with_suffix('.json')
-                with open(briefing_json_path, "w") as f:
-                    json.dump(structured_data.model_dump() if hasattr(structured_data, 'model_dump') else structured_data,
-                             f, indent=2)
-                print(f"Structured briefing saved to: {briefing_json_path}")
-
-                # Also create markdown version from structured data
-                final_synthesis = self._format_structured_briefing(structured_data)
-            else:
-                final_synthesis = response.text.strip()
-
         except Exception as e:
-            final_synthesis = f"Error generating synthesis: {str(e)}"
+            raise RuntimeError(
+                "Gemini briefing synthesis failed. Check model access and configuration."
+            ) from e
+
+        if use_structured_output:
+            structured_data = getattr(response, "parsed", None)
+            if structured_data is None:
+                structured_data = json.loads(response.text)
+            final_synthesis = self._format_structured_briefing(structured_data)
+
+            briefing_json_path = self.briefing_file.with_suffix('.json')
+            with open(briefing_json_path, "w") as f:
+                json.dump(structured_data.model_dump() if hasattr(structured_data, 'model_dump') else structured_data,
+                          f, indent=2)
+            print(f"Structured briefing saved to: {briefing_json_path}")
+        else:
+            final_synthesis = response.text.strip()
 
         final_synthesis = re.sub(r"<think>.*?</think>", "", final_synthesis, flags=re.DOTALL)
 
@@ -523,10 +518,11 @@ Format for easy visualization and data extraction."""
         if not raw_data:
             return []
         summary_dir.mkdir(parents=True, exist_ok=True)
-        self.initialize_briefing_file()
         for i, paper in enumerate(raw_data, start=1):
             print(f"Summarizing paper {i}/{len(raw_data)}: {paper['title']}")
             paper["summary"] = self.ollama_summarize(paper["abstract"])
+            if not summaries:
+                self.initialize_briefing_file()
             summaries.append(paper)
             with open(summary_file_path, "w") as f:
                 json.dump(summaries, f, indent=4)
@@ -548,13 +544,14 @@ Format for easy visualization and data extraction."""
             return []
         self._initialize_gemini()
         summary_dir.mkdir(parents=True, exist_ok=True)
-        self.initialize_briefing_file()
 
         for i, paper in enumerate(selected_papers, start=1):
             print(f"Summarizing paper {i}/{len(selected_papers)}: {paper['title']}")
             # Only summarize if not already present in paper dict
             if "summary" not in paper:
                 paper["summary"] = self.ollama_summarize(paper["abstract"])
+            if not summaries:
+                self.initialize_briefing_file()
             summaries.append(paper)
             with open(summary_file_path, "w") as f:
                 json.dump(summaries, f, indent=4)
@@ -743,48 +740,10 @@ Focus on clarity, depth, and practical relevance. Write in a professional yet ac
                 else:
                     return response.text.strip()
         except Exception as e:
-            error_msg = str(e)
-            # Provide more helpful error messages
-            if "quota" in error_msg.lower() or "rate" in error_msg.lower():
-                error_text = f"Error: API rate limit or quota exceeded. Please try again later.\nDetails: {error_msg}"
-                if use_structured_output:
-                    # Return error in structured format
-                    return PaperAnalysis(
-                        problem_statement=error_text,
-                        methodology=Methodology(approach="", datasets=[], metrics=[]),
-                        results=Results(key_findings=[], performance_metrics=[], comparisons=[]),
-                        contributions=[],
-                        limitations=["API error occurred"],
-                        future_work=[],
-                        relevance_score=1
-                    )
-                return error_text
-            elif "invalid" in error_msg.lower() or "400" in error_msg:
-                error_text = f"Error: Invalid API request. Check your API key and model name.\nDetails: {error_msg}"
-                if use_structured_output:
-                    return PaperAnalysis(
-                        problem_statement=error_text,
-                        methodology=Methodology(approach="", datasets=[], metrics=[]),
-                        results=Results(key_findings=[], performance_metrics=[], comparisons=[]),
-                        contributions=[],
-                        limitations=["Invalid request"],
-                        future_work=[],
-                        relevance_score=1
-                    )
-                return error_text
-            else:
-                error_text = f"Error generating summary: {error_msg}"
-                if use_structured_output:
-                    return PaperAnalysis(
-                        problem_statement=error_text,
-                        methodology=Methodology(approach="", datasets=[], metrics=[]),
-                        results=Results(key_findings=[], performance_metrics=[], comparisons=[]),
-                        contributions=[],
-                        limitations=["Processing error"],
-                        future_work=[],
-                        relevance_score=1
-                    )
-                return error_text
+            # Callers persist returned values as findings. Never return an error as data.
+            raise RuntimeError(
+                "Gemini summary failed. Check GEMINI_API_KEY, model access and quota."
+            ) from e
 
     def analyze_multiple_papers(self, papers_list, use_structured_output=False):
         """
@@ -947,7 +906,7 @@ If grounding is enabled, also provide context on recent developments and real-wo
 
             # Extract URL context metadata if available
             url_metadata = None
-            if hasattr(response, 'candidates') and len(response.candidates) > 0:
+            if getattr(response, 'candidates', None):
                 candidate = response.candidates[0]
                 if hasattr(candidate, 'url_context_metadata'):
                     url_metadata = candidate.url_context_metadata
@@ -955,4 +914,4 @@ If grounding is enabled, also provide context on recent developments and real-wo
 
             return response.text.strip()
         except Exception as e:
-            return f"Error using URL context: {str(e)}"
+            raise RuntimeError("Gemini URL summary failed. Check model access and configuration.") from e

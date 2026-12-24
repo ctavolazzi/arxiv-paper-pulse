@@ -51,14 +51,14 @@ With the API running, `POST /api/search?query=cat%3Acs.RO&max_results=1` returns
 
 ### Verify retrieval
 
-From the checkout in Bash with Python 3.12, create a disposable environment and run the focused offline tests. Disabling dotenv requires `python-dotenv>=1.2`.
+From the checkout in Bash with Python 3.12, create a disposable environment and run the focused offline tests. Disabling dotenv requires `python-dotenv>=1.2`. The GUI retry tests need Python with Tkinter installed and run without a display.
 
 ```bash
 python -m venv .venv
 source .venv/bin/activate
 python -m pip install -e . 'pytest>=8.3.4,<9' 'python-dotenv>=1.2'
 env -u GEMINI_API_KEY -u GOOGLE_API_KEY PYTHON_DOTENV_DISABLED=1 BEEHIIV_AUTO_POLL=false \
-  python -m pytest -q tests/test_{retrieval,core,dataportal,cli_article_selection}.py \
+  python -m pytest -q tests/test_{retrieval,core,dataportal,cli_article_selection,gui_crawl}.py \
   tests/test_api_endpoints.py::TestBasicEndpoints \
   tests/test_briefing.py::{test_initialize_briefing_file,test_update_briefing_report,test_markdown_formatting} \
   tests/test_gemini_features.py::{TestModelSelection,TestPDFProcessing,TestStructuredOutput,TestContextCaching,TestMultiPaperAnalysis,TestURLContext}

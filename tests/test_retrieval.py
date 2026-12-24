@@ -151,3 +151,66 @@ def test_selected_summary_after_retrieval(results, monkeypatch):
     text = report.read_text()
     assert text.count("# ArXiv Research Briefing:") == 1
     assert "Robots" in text and "Paper finding" in text and "Synthesis" in text
+
+
+@pytest.fixture
+def rejected_model(monkeypatch):
+    factory = Mock()
+    generate = factory.return_value.models.generate_content
+    generate.side_effect = ValueError("400 INVALID_ARGUMENT: API key not valid")
+    monkeypatch.setattr(config, "GEMINI_API_KEY", "fixture")
+    monkeypatch.setattr("google.genai.Client", factory)
+    return generate
+
+
+@pytest.mark.parametrize("mode", ["selected", "all", "structured", "url", "api"])
+def test_rejected_credentials_leave_reports_unchanged(mode, results, rejected_model):
+    results.return_value = [result("2501.00001v2", "Robots")]
+    Path(config.BRIEFING_DIR).mkdir(parents=True)
+    Path(config.BRIEFING_DIR, "2000-01-01_000000_briefing.md").write_text("Prior report")
+    Path(config.SUMMARY_DIR).mkdir(parents=True)
+    Path(config.SUMMARY_DIR, "2000-01-01_000000_summary.json").write_text("[]")
+    before = reports()
+    reader = ArxivSummarizer()
+    if mode == "api":
+        response = TestClient(api.app).post("/api/summarize", params={"force_pull": True})
+        assert response.status_code == 500
+        assert "Gemini" in response.json()["detail"]
+        assert "INVALID_ARGUMENT" not in response.text
+    else:
+        with pytest.raises(RuntimeError, match="Gemini"):
+            if mode == "selected":
+                papers = reader.fetch_raw_data()
+                reader.summarize_selected_papers(papers)
+            elif mode == "url":
+                reader.gemini_summarize_with_url_context("2501.00001v2")
+            elif mode == "all":
+                reader.summarize_papers(force_pull=True)
+            else:
+                reader.gemini_summarize("Abstract", use_structured_output=True)
+        if mode == "selected":
+            assert "summary" not in papers[0]
+    rejected_model.assert_called_once()
+    assert reports() == before
+
+
+def test_rejected_synthesis_preserves_valid_summary(results, rejected_model):
+    results.return_value = [result("2501.00001v2", "Robots")]
+    rejected_model.side_effect = [SimpleNamespace(text="Valid finding"), rejected_model.side_effect]
+    reader = ArxivSummarizer()
+    with pytest.raises(RuntimeError, match="Gemini"):
+        reader.summarize_selected_papers(reader.fetch_raw_data())
+    saved, = Path(config.SUMMARY_DIR).glob("*_summary.json")
+    assert json.loads(saved.read_text())[0]["summary"] == "Valid finding"
+    report = reader.briefing_file.read_text()
+    assert "Valid finding" in report and "## Executive Summary" not in report
+    assert "INVALID_ARGUMENT" not in report
+
+    # Retry just the synthesis on the same report with a successful SDK response.
+    rejected_model.side_effect = None
+    rejected_model.return_value = SimpleNamespace(parsed={"common_themes": ["Robotics"]})
+    reader.generate_final_briefing(use_structured_output=True)
+    structured = json.loads(reader.briefing_file.with_suffix(".json").read_text())
+    assert structured["common_themes"] == ["Robotics"]
+    assert reader.briefing_file.read_text().startswith(report)
+    assert "Robotics" in reader.briefing_file.read_text()

@@ -6,7 +6,7 @@ from arxiv_paper_pulse.utils import get_unique_id, parse_date, get_installed_oll
 from pathlib import Path
 from arxiv_paper_pulse import config
 
-# Global set to track pulled article IDs
+# Only successful summaries count as processed across crawls.
 pulled_article_ids = set()
 
 def check_total(query, recent_days):
@@ -80,21 +80,21 @@ def run_crawl(query, max_results, model_name, recent_days, output_area, status_l
                 raw_data = filtered_data
 
             # Filter out articles that have already been processed
-            new_articles = []
+            new_articles = {}
             for paper in raw_data:
                 unique_id = get_unique_id(paper)
                 if unique_id and unique_id not in pulled_article_ids:
-                    new_articles.append(paper)
-                    pulled_article_ids.add(unique_id)
+                    new_articles.setdefault(unique_id, paper)
 
             output_area.delete("1.0", tk.END)
             total = len(new_articles)
-            for i, paper in enumerate(new_articles, start=1):
+            for i, (unique_id, paper) in enumerate(new_articles.items(), start=1):
                 msg = f"Summarizing paper {i}/{total}: {paper['title']}\n"
                 output_area.insert(tk.END, msg)
                 output_area.see(tk.END)
                 summary = summarizer.ollama_summarize(paper["abstract"])
                 paper["summary"] = summary
+                pulled_article_ids.add(unique_id)
                 output_area.insert(tk.END, f"Summary:\n{summary}\n")
                 output_area.insert(tk.END, "=" * 80 + "\n\n")
                 output_area.see(tk.END)
@@ -172,50 +172,13 @@ def create_gui():
             days = int(recent_days_var.get())
         except ValueError:
             days = 7
-        def crawl_thread():
-            status_label.config(text="Crawling...")
-            try:
-                summarizer = ArxivSummarizer(
-                    max_results=int(max_results_entry.get() or "10"),
-                    query=query_entry.get(),
-                    model=model_var.get()
-                )
-                raw_data = summarizer.fetch_raw_data(force_pull=True)
-
-                if days > 0:
-                    filtered_data = []
-                    now = datetime.datetime.utcnow()
-                    for paper in raw_data:
-                        updated_str = paper.get("updated")
-                        if updated_str:
-                            paper_date = parse_date(updated_str)
-                            if (now - paper_date).days <= days:
-                                filtered_data.append(paper)
-                    raw_data = filtered_data
-
-                new_articles = []
-                for paper in raw_data:
-                    unique_id = get_unique_id(paper)
-                    if unique_id and unique_id not in pulled_article_ids:
-                        new_articles.append(paper)
-                        pulled_article_ids.add(unique_id)
-
-                output_area.delete("1.0", tk.END)
-                total = len(new_articles)
-                for i, paper in enumerate(new_articles, start=1):
-                    msg = f"Summarizing paper {i}/{total}: {paper['title']}\n"
-                    output_area.insert(tk.END, msg)
-                    output_area.see(tk.END)
-                    summary = summarizer.ollama_summarize(paper["abstract"])
-                    paper["summary"] = summary
-                    output_area.insert(tk.END, f"Summary:\n{summary}\n")
-                    output_area.insert(tk.END, "=" * 80 + "\n\n")
-                    output_area.see(tk.END)
-                status_label.config(text="Crawl complete.")
-            except Exception as e:
-                status_label.config(text="Error during crawl.")
-                messagebox.showerror("Crawl Error", f"An error occurred: {e}")
-        threading.Thread(target=crawl_thread).start()
+        try:
+            max_results = int(max_results_entry.get() or "10")
+        except ValueError:
+            status_label.config(text="Error during crawl.")
+            messagebox.showerror("Crawl Error", "Max Results must be an integer.")
+            return
+        run_crawl(query_entry.get(), max_results, model_var.get(), days, output_area, status_label)
 
     crawl_button = tk.Button(button_frame, text="Crawl", command=run_crawl_gui)
     crawl_button.pack(side=tk.LEFT, padx=5)
