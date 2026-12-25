@@ -1,10 +1,16 @@
+import argparse
 import hashlib
 import json
-import sqlite3
 import math
-from datetime import datetime
+import os
+import sqlite3
+import tempfile
+from contextlib import closing, contextmanager
+from datetime import datetime, timezone
+from itertools import zip_longest
 from pathlib import Path
 from typing import Any, Dict, Iterable, Optional
+from uuid import uuid4
 
 from pydantic import BaseModel, Field
 
@@ -256,19 +262,50 @@ def _normalize_page_size(value: Optional[int]) -> int:
 
 
 def utc_now() -> str:
-    return datetime.utcnow().isoformat(timespec="seconds") + "Z"
+    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+class IngestionError(RuntimeError):
+    """Safe to report to API clients."""
+
+
+@contextmanager
+def _transaction(conn):
+    # An outermost SAVEPOINT commits on RELEASE. Inside a caller's transaction
+    # it isolates this operation without taking ownership of the caller's work.
+    if not conn.in_transaction:
+        conn.execute("PRAGMA foreign_keys = ON")
+    if conn.execute("PRAGMA foreign_keys").fetchone()[0] != 1:
+        raise IngestionError("Foreign keys must be enabled before ingestion")
+    conn.execute("SAVEPOINT portal_write")
+    try:
+        yield
+        conn.execute("RELEASE portal_write")
+    except BaseException:
+        if conn.in_transaction:
+            conn.execute("ROLLBACK TO portal_write")
+            conn.execute("RELEASE portal_write")
+        raise
 
 
 def get_connection() -> sqlite3.Connection:
     _ensure_storage()
     conn = sqlite3.connect(config.DATAPORTAL_DB_PATH)
     conn.row_factory = sqlite3.Row
-    conn.execute("PRAGMA foreign_keys = ON;")
-    initialize_schema(conn)
+    try:
+        initialize_schema(conn)
+    except BaseException:
+        conn.close()
+        raise
     return conn
 
 
 def initialize_schema(conn: sqlite3.Connection) -> None:
+    with _transaction(conn):
+        _create_tables(conn)
+
+
+def _create_tables(conn):
     conn.execute(
         """
         CREATE TABLE IF NOT EXISTS datasets (
@@ -380,7 +417,6 @@ def initialize_schema(conn: sqlite3.Connection) -> None:
     conn.execute(
         "CREATE INDEX IF NOT EXISTS idx_record_labels_topic ON record_labels(topic_id);"
     )
-    conn.commit()
 
 
 def _register_dataset(conn: sqlite3.Connection, dataset_id: str, info: Dict[str, Any]) -> None:
@@ -408,20 +444,6 @@ def _register_dataset(conn: sqlite3.Connection, dataset_id: str, info: Dict[str,
     )
 
 
-def _clear_dataset(conn: sqlite3.Connection, dataset_id: str) -> None:
-    conn.execute("DELETE FROM records WHERE dataset_id = ?;", (dataset_id,))
-
-
-def _read_json(path: Path) -> Optional[Any]:
-    try:
-        with path.open("r", encoding="utf-8") as handle:
-            return json.load(handle)
-    except FileNotFoundError:
-        return None
-    except json.JSONDecodeError:
-        return None
-
-
 def _make_record_id(
     dataset_id: str,
     external_id: Optional[str],
@@ -445,6 +467,16 @@ def _store_record(
     metadata: Dict[str, Any],
     source_path: Optional[str],
 ) -> None:
+    if dataset_id == "arxiv_raw":
+        prior = conn.execute(
+            "SELECT metadata, source_path, external_id FROM records WHERE id=?", (record_id,)
+        ).fetchone()
+        if prior:
+            if (json.loads(prior[0]) != metadata or prior[1] != source_path
+                    or prior[2] != (str(external_id) if external_id is not None else None)):
+                raise IngestionError("conflicting raw observation")
+            return
+
     now = utc_now()
     conn.execute(
         """
@@ -486,19 +518,6 @@ def _store_record(
             now,
         ),
     )
-
-
-def _ensure_iterable(data: Any) -> Iterable[Any]:
-    if isinstance(data, list):
-        return data
-    if isinstance(data, dict):
-        if "papers" in data and isinstance(data["papers"], list):
-            return data["papers"]
-        if "entries" in data and isinstance(data["entries"], list):
-            return data["entries"]
-        if "articles" in data and isinstance(data["articles"], list):
-            return data["articles"]
-    return []
 
 
 def _upsert_topic(conn: sqlite3.Connection, topic: Topic) -> None:
@@ -643,7 +662,8 @@ def _upsert_label(
         ON CONFLICT(record_id, topic_id, indicator_id) DO UPDATE SET
             confidence=excluded.confidence,
             source=excluded.source,
-            updated_at=excluded.updated_at;
+            updated_at=excluded.updated_at
+        WHERE record_labels.source='auto_label' AND record_labels.confidence IS NOT excluded.confidence;
         """,
         (record_id, topic_id, indicator_id, confidence, source, now, now),
     )
@@ -705,39 +725,77 @@ def _infer_topics(
 
 
 def seed_default_taxonomy(conn: sqlite3.Connection) -> None:
-    for topic in TOPIC_DEFINITIONS:
-        _upsert_topic(conn, topic)
-    for location in LOCATION_DEFINITIONS:
-        _upsert_location(conn, location)
-    for indicator in INDICATOR_DEFINITIONS:
-        _upsert_indicator(conn, indicator)
-    conn.commit()
+    with _transaction(conn):
+        _seed(conn)
+
+
+def _seed(conn, dataset=None):
+    # A standalone batch needs every indicator's parent dataset, but should
+    # never rewrite an unrelated registration or its original source path.
+    registered = {row[0] for row in conn.execute("SELECT id FROM datasets")}
+    for key, info in DATASETS.items():
+        if dataset is None or key == dataset or key not in registered:
+            _register_dataset(conn, key, info)
+    for table, definitions, upsert in (
+        ("topics", TOPIC_DEFINITIONS, _upsert_topic),
+        ("locations", LOCATION_DEFINITIONS, _upsert_location),
+        ("indicators", INDICATOR_DEFINITIONS, _upsert_indicator),
+    ):
+        existing = {row[0] for row in conn.execute(f"SELECT id FROM {table}")}
+        for definition in definitions:
+            if dataset is None or definition.id not in existing:
+                upsert(conn, definition)
+
+
+def _required_labels(conn, dataset):
+    indicator = DATASET_INDICATOR_MAP[dataset]
+    rows = conn.execute("SELECT id, metadata FROM records WHERE dataset_id=?", (dataset,))
+    for key, metadata in rows:
+        for topic, confidence in _infer_topics(dataset, json.loads(metadata), indicator):
+            yield (key, topic, indicator), confidence
+
+
+def _validate_labels(conn, dataset, required):
+    # Match fetch_data's record join and require valid taxonomy references too.
+    actual = conn.execute("""
+        SELECT rl.record_id, rl.topic_id, rl.indicator_id
+        FROM record_labels rl JOIN records r ON rl.record_id=r.id
+        JOIN topics t ON t.id=rl.topic_id
+        JOIN indicators i ON i.id=rl.indicator_id AND i.dataset_id=r.dataset_id
+        WHERE r.dataset_id=?
+    """, (dataset,))
+    if set(required).difference(map(tuple, actual)):
+        raise IngestionError("missing required portal labels")
+
+
+def _label_dataset(conn, dataset, expected=()):
+    labels = dict(_required_labels(conn, dataset))
+    if set(expected).difference(key for key, _, _ in labels):
+        raise IngestionError("missing expected records")
+    # Retire only obsolete automatic assignments for this dataset's indicator.
+    previous = conn.execute("""
+        SELECT record_id, topic_id, indicator_id FROM record_labels
+        JOIN records ON records.id=record_id
+        WHERE dataset_id=? AND indicator_id=? AND source='auto_label'
+    """, (dataset, DATASET_INDICATOR_MAP[dataset]))
+    stale = set(map(tuple, previous)).difference(labels)
+    conn.executemany("""
+        DELETE FROM record_labels WHERE record_id=? AND topic_id=? AND indicator_id=?
+            AND source='auto_label'
+    """, stale)
+    for key, confidence in labels.items():
+        _upsert_label(conn, *key, confidence, "auto_label")
+    _validate_labels(conn, dataset, labels)
+    return len(labels)
 
 
 def auto_label_records(conn: sqlite3.Connection, refresh: bool = False) -> int:
+    """Reconcile automatic labels without removing annotations."""
     if refresh:
-        conn.execute("DELETE FROM record_labels;")
-
-    total = 0
-    rows = conn.execute("SELECT id, dataset_id, metadata FROM records;")
-    for row in rows:
-        record_id = row["id"]
-        dataset_id = row["dataset_id"]
-        indicator_id = DATASET_INDICATOR_MAP.get(dataset_id)
-        if not indicator_id:
-            continue
-        metadata_dict: Dict[str, Any] = {}
-        if row["metadata"]:
-            try:
-                metadata_dict = json.loads(row["metadata"])
-            except json.JSONDecodeError:
-                metadata_dict = {}
-        for topic_id, confidence in _infer_topics(dataset_id, metadata_dict, indicator_id):
-            _upsert_label(conn, record_id, topic_id, indicator_id, confidence, "auto_label")
-            total += 1
-
-    conn.commit()
-    return total
+        _backup_connection(conn)
+    with _transaction(conn):
+        _seed(conn)
+        return sum(_label_dataset(conn, dataset) for dataset in DATASETS)
 
 
 def _row_to_dict(row: sqlite3.Row) -> Dict[str, Any]:
@@ -763,7 +821,7 @@ def fetch_topics(
             query += f" WHERE id IN ({placeholders})"
             params.extend(topic_ids)
     query += f" ORDER BY {column} {direction};"
-    with get_connection() as conn:
+    with closing(get_connection()) as conn:
         rows = conn.execute(query, params).fetchall()
         return [_row_to_dict(row) for row in rows]
 
@@ -811,7 +869,7 @@ def fetch_indicators(
         query += " WHERE " + " AND ".join(clauses)
     query += f" ORDER BY {column} {direction};"
 
-    with get_connection() as conn:
+    with closing(get_connection()) as conn:
         rows = conn.execute(query, params).fetchall()
         results = []
         for row in rows:
@@ -854,7 +912,7 @@ def fetch_locations(
         params.extend(location_ids)
     query += f" ORDER BY {column} {direction};"
 
-    with get_connection() as conn:
+    with closing(get_connection()) as conn:
         rows = conn.execute(query, params).fetchall()
         results = []
         for row in rows:
@@ -883,7 +941,7 @@ def fetch_sources(sort: Optional[str] = None) -> list[dict]:
         FROM datasets
         ORDER BY {order_column} {order_direction};
     """.format(order_column=column, order_direction=direction)
-    with get_connection() as conn:
+    with closing(get_connection()) as conn:
         rows = conn.execute(query).fetchall()
         return [_row_to_dict(row) for row in rows]
 
@@ -953,7 +1011,7 @@ def fetch_data(
 
     where_sql = " AND ".join(clauses)
 
-    with get_connection() as conn:
+    with closing(get_connection()) as conn:
         total_row = conn.execute(
             f"""
             SELECT COUNT(DISTINCT r.id) AS total
@@ -1097,7 +1155,7 @@ def summarize_dataportal(
 
     where_sql = " AND ".join(clauses)
 
-    with get_connection() as conn:
+    with closing(get_connection()) as conn:
         indicator_rows = conn.execute(
             f"""
             SELECT
@@ -1203,206 +1261,230 @@ def summarize_dataportal(
     return result
 
 
-def ingest_arxiv_summaries(conn: sqlite3.Connection, refresh: bool = False) -> int:
-    dataset_id = "arxiv_summaries"
-    info = DATASETS[dataset_id]
-    directory = Path(info["path"])
-    _register_dataset(conn, dataset_id, info)
-    if not directory.exists():
-        return 0
-    if refresh:
-        _clear_dataset(conn, dataset_id)
+def _verify_copy(original, copy):
+    if copy.execute("PRAGMA integrity_check").fetchall() != [("ok",)]:
+        raise IngestionError("catalog integrity check failed")
+    if copy.execute("PRAGMA foreign_key_check").fetchone():
+        raise IngestionError("catalog foreign key check failed")
 
-    total = 0
-    for file_index, file_path in enumerate(sorted(directory.glob("*.json"))):
-        payload = _read_json(file_path)
-        for position, item in enumerate(_ensure_iterable(payload)):
-            if not isinstance(item, dict):
-                continue
-            external_id = (
-                item.get("id")
-                or item.get("entry_id")
-                or item.get("paper_id")
-                or item.get("arxiv_id")
-            )
-            title = item.get("title") or item.get("paper_title")
-            summary = item.get("summary") or item.get("analysis") or item.get("content")
-            published_at = (
-                item.get("published") or item.get("published_at") or item.get("date")
-            )
-            record_id = _make_record_id(
-                dataset_id, external_id, str(file_path), position
-            )
-            metadata = {
-                "file": file_path.name,
-                "source": "arxiv_summaries",
-                "raw": item,
-            }
-            _store_record(
-                conn,
-                record_id,
-                dataset_id,
-                external_id=external_id,
-                title=title,
-                summary=summary,
-                published_at=published_at,
-                content_path=item.get("pdf_path") or item.get("pdf_url"),
-                metadata=metadata,
-                source_path=str(file_path),
-            )
-            total += 1
-    conn.commit()
-    return total
+    # Build the schema from the same DDL without initializing the copy under test.
+    with closing(sqlite3.connect(":memory:")) as reference:
+        initialize_schema(reference)
+        schema = reference.execute("SELECT name, sql FROM sqlite_master WHERE type='table'")
+        for table, definition in schema:
+            stored = copy.execute(
+                "SELECT sql FROM sqlite_master WHERE type='table' AND name=?", (table,)
+            ).fetchone()
+            if stored != (definition,):
+                raise IngestionError("incomplete or incompatible catalog schema")
+            query = f"SELECT * FROM {table} ORDER BY rowid"
+            if any(a != b for a, b in zip_longest(original.execute(query), copy.execute(query))):
+                raise IngestionError("catalog contents differ")
+
+    if copy.execute("SELECT 1 FROM records LIMIT 1").fetchone():
+        for table, expected in (
+            ("datasets", DATASETS),
+            ("topics", [t.id for t in TOPIC_DEFINITIONS]),
+            ("locations", [loc.id for loc in LOCATION_DEFINITIONS]),
+            ("indicators", [i.id for i in INDICATOR_DEFINITIONS]),
+        ):
+            if set(expected).difference(row[0] for row in copy.execute(f"SELECT id FROM {table}")):
+                raise IngestionError("incomplete catalog taxonomy")
+    for dataset in DATASETS:
+        _validate_labels(copy, dataset, dict(_required_labels(copy, dataset)))
+    records = copy.execute("SELECT id, dataset_id, source_path, metadata FROM records")
+    for key, dataset, path, metadata in records:
+        info = json.loads(metadata)
+        if (not key or dataset not in DATASETS or not path or not isinstance(info, dict)
+                or info.get("file") != Path(path).name
+                or (dataset != "generated_articles" and not isinstance(info.get("raw"), dict))):
+            raise IngestionError("incomplete record provenance")
+
+
+def _read_only(path):
+    return sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True)
+
+
+def copy_catalog(source: Path, destination: Path) -> None:
+    """Back up or restore a portal catalog into a fresh, verified SQLite file."""
+    source, destination = Path(source), Path(destination)
+    if not source.is_file():
+        raise FileNotFoundError("missing catalog")
+    if any(os.path.lexists(str(destination) + suffix) for suffix in ("", "-wal", "-shm", "-journal")):
+        raise FileExistsError("destination already exists")
+    if any(Path(d["path"]).resolve() in destination.resolve().parents for d in DATASETS.values()):
+        raise ValueError("destination inside ingestion directory")
+
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=destination.parent) as staging:
+        temporary = Path(staging) / "copy.db"
+        with closing(_read_only(source)) as original:
+            original.execute("BEGIN")
+            original.execute("SELECT count(*) FROM sqlite_master").fetchone()  # pin snapshot
+            temporary.touch(mode=0o600)
+            with closing(sqlite3.connect(temporary)) as target:
+                target.execute("PRAGMA foreign_keys=ON")
+                if target.execute("PRAGMA foreign_keys").fetchone() != (1,):
+                    raise IngestionError("foreign keys unavailable")
+                original.backup(target)
+                target.execute("PRAGMA journal_mode=DELETE")
+            with closing(_read_only(temporary)) as reopened:
+                _verify_copy(original, reopened)
+        # Atomic, same-filesystem publication. Even a racing creator wins safely.
+        os.link(temporary, destination)
+
+
+def _backup(source):
+    destination = Path(config.DATAPORTAL_DATA_DIR) / "backups" / f"{uuid4().hex}.db"
+    try:
+        copy_catalog(Path(source), destination)
+    except Exception:
+        raise IngestionError("pre-refresh backup or verification failed") from None
+
+
+def _backup_connection(conn):
+    source = conn.execute("PRAGMA database_list").fetchone()[2]
+    if conn.in_transaction or not source:
+        raise IngestionError("refresh requires an idle file-backed connection")
+    _backup(source)
+
+
+def _sources(dataset):
+    directory = Path(DATASETS[dataset]["path"])
+    suffixes = (".md", ".docx") if dataset == "generated_articles" else (".json",)
+    try:
+        files = list(directory.iterdir())
+    except FileNotFoundError:
+        return []
+    except OSError:
+        raise IngestionError("unreadable source directory") from None
+    files.sort()
+    return [path for suffix in suffixes for path in files if path.suffix == suffix]
+
+
+def _json_rows(path, dataset):
+    def reject_constant(_):
+        raise IngestionError("invalid JSON number")
+
+    payload = json.loads(path.read_text(encoding="utf-8"), parse_constant=reject_constant)
+    items = payload
+    feed = {}
+    if isinstance(payload, dict):
+        items = next((payload[k] for k in ("papers", "entries", "articles") if k in payload), None)
+        feed = {"feed_title": payload.get("title"), "feed_description": payload.get("description"),
+                "feed_url": payload.get("feed_url") or payload.get("link")}
+    if not isinstance(items, list):
+        raise IngestionError("expected a JSON record array")
+    for position, item in enumerate(items):
+        if not isinstance(item, dict):
+            raise IngestionError(f"invalid record at position {position}")
+        metadata = {"file": path.name, "source": dataset, "raw": item}
+        external = item.get("id") or item.get("entry_id") or item.get("paper_id") or item.get("arxiv_id")
+        title = item.get("title")
+        published = item.get("published")
+        summary = item.get("summary")
+        content = item.get("pdf_url")
+        if dataset == "beehiiv_articles":
+            metadata.update(source="beehiiv", feed=feed)
+            external = item.get("id") or item.get("guid") or item.get("link")
+            published = published or item.get("published_at") or item.get("date_published")
+            summary = summary or item.get("content")
+            content = item.get("link")
+        elif dataset == "arxiv_summaries":
+            title = title or item.get("paper_title")
+            summary = summary or item.get("analysis") or item.get("content")
+            published = published or item.get("published_at") or item.get("date")
+            content = item.get("pdf_path") or content
+        else:
+            summary = summary or item.get("abstract")
+            published = published or item.get("updated")
+
+        fields = (title, summary, published, content)
+        evidence = (external, title, summary, item.get("url"))
+        has_text = any(isinstance(v, str) and v.strip() for v in evidence)
+        if ((not has_text and type(external) is not int)
+                or (external is not None and type(external) not in (str, int))
+                or any(v is not None and not isinstance(v, str) for v in fields)):
+            raise IngestionError(f"invalid record at position {position}")
+        yield position, dict(external_id=external, title=title, summary=summary,
+                             published_at=published, content_path=content, metadata=metadata)
+
+
+def _read_batch(dataset):
+    batch = {}
+    for index, path in enumerate(_sources(dataset)):
+        try:
+            if dataset == "generated_articles":
+                stat = path.stat()
+                if not path.is_file():
+                    raise IngestionError("invalid article file")
+                article = dict(
+                    external_id=path.stem, title=path.stem.replace("_", " "), summary=None,
+                    published_at=datetime.fromtimestamp(stat.st_mtime, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+                    content_path=str(path),
+                    metadata={"file": path.name, "size": stat.st_size, "format": path.suffix[1:]},
+                )
+                rows = [(index, article)]
+            else:
+                rows = _json_rows(path, dataset)
+            for position, row in rows:
+                key = _make_record_id(dataset, row["external_id"], str(path), position)
+                if key in batch:
+                    raise IngestionError("duplicate observation key")
+                batch[key] = dict(row, source_path=str(path))
+        except (UnicodeError, json.JSONDecodeError):
+            raise IngestionError(f"source {index}: invalid JSON") from None
+        except OSError:
+            raise IngestionError(f"source {index}: unreadable file") from None
+        except IngestionError as exc:
+            raise IngestionError(f"source {index}: {exc}") from None
+    return batch
+
+
+def _ingest(conn, dataset, refresh):
+    try:
+        if refresh:
+            _backup_connection(conn)
+        batch = _read_batch(dataset)
+        with _transaction(conn):
+            _seed(conn, dataset)
+            # Generated files used the directory sort position in their original
+            # IDs. Keep that ID when another article shifts their position.
+            existing = {}
+            if dataset == "generated_articles":
+                existing = dict(conn.execute(
+                    "SELECT source_path, id FROM records WHERE dataset_id=?", (dataset,)
+                ))
+            expected = set()
+            for index, (key, row) in enumerate(batch.items()):
+                key = existing.get(row["source_path"], key)
+                try:
+                    _store_record(conn, key, dataset, **row)
+                except IngestionError as exc:
+                    raise IngestionError(f"input record {index}: {exc}") from None
+                expected.add(key)
+            _label_dataset(conn, dataset, expected)
+        return len(batch)
+    except IngestionError as exc:
+        raise IngestionError(f"{dataset}: {exc}") from None
+    except Exception:
+        raise IngestionError(f"{dataset}: batch failed") from None
+
+
+def ingest_arxiv_summaries(conn: sqlite3.Connection, refresh: bool = False) -> int:
+    return _ingest(conn, "arxiv_summaries", refresh)
 
 
 def ingest_arxiv_raw(conn: sqlite3.Connection, refresh: bool = False) -> int:
-    dataset_id = "arxiv_raw"
-    info = DATASETS[dataset_id]
-    directory = Path(info["path"])
-    _register_dataset(conn, dataset_id, info)
-    if not directory.exists():
-        return 0
-    if refresh:
-        _clear_dataset(conn, dataset_id)
-
-    total = 0
-    for file_index, file_path in enumerate(sorted(directory.glob("*.json"))):
-        payload = _read_json(file_path)
-        for position, item in enumerate(_ensure_iterable(payload)):
-            if not isinstance(item, dict):
-                continue
-            external_id = (
-                item.get("id")
-                or item.get("entry_id")
-                or item.get("paper_id")
-                or item.get("arxiv_id")
-            )
-            title = item.get("title")
-            summary = item.get("summary") or item.get("abstract")
-            published_at = item.get("published") or item.get("updated")
-            record_id = _make_record_id(
-                dataset_id, external_id, str(file_path), position
-            )
-            metadata = {
-                "file": file_path.name,
-                "source": "arxiv_raw",
-                "raw": item,
-            }
-            _store_record(
-                conn,
-                record_id,
-                dataset_id,
-                external_id=external_id,
-                title=title,
-                summary=summary,
-                published_at=published_at,
-                content_path=item.get("pdf_url"),
-                metadata=metadata,
-                source_path=str(file_path),
-            )
-            total += 1
-    conn.commit()
-    return total
+    return _ingest(conn, "arxiv_raw", refresh)
 
 
 def ingest_beehiiv_articles(conn: sqlite3.Connection, refresh: bool = False) -> int:
-    dataset_id = "beehiiv_articles"
-    info = DATASETS[dataset_id]
-    directory = Path(info["path"])
-    _register_dataset(conn, dataset_id, info)
-    if not directory.exists():
-        return 0
-    if refresh:
-        _clear_dataset(conn, dataset_id)
-
-    total = 0
-    for file_index, file_path in enumerate(sorted(directory.glob("*.json"))):
-        payload = _read_json(file_path)
-        feed_info = {}
-        if isinstance(payload, dict):
-            feed_info = {
-                "feed_title": payload.get("title"),
-                "feed_description": payload.get("description"),
-                "feed_url": payload.get("feed_url") or payload.get("link"),
-            }
-        for position, item in enumerate(_ensure_iterable(payload)):
-            if not isinstance(item, dict):
-                continue
-            external_id = item.get("id") or item.get("guid") or item.get("link")
-            title = item.get("title")
-            summary = item.get("summary") or item.get("content")
-            published_at = (
-                item.get("published")
-                or item.get("published_at")
-                or item.get("date_published")
-            )
-            record_id = _make_record_id(
-                dataset_id, external_id, str(file_path), position
-            )
-            metadata = {
-                "file": file_path.name,
-                "source": "beehiiv",
-                "feed": feed_info,
-                "raw": item,
-            }
-            _store_record(
-                conn,
-                record_id,
-                dataset_id,
-                external_id=external_id,
-                title=title,
-                summary=summary,
-                published_at=published_at,
-                content_path=item.get("link"),
-                metadata=metadata,
-                source_path=str(file_path),
-            )
-            total += 1
-    conn.commit()
-    return total
+    return _ingest(conn, "beehiiv_articles", refresh)
 
 
 def ingest_generated_articles(conn: sqlite3.Connection, refresh: bool = False) -> int:
-    dataset_id = "generated_articles"
-    info = DATASETS[dataset_id]
-    directory = Path(info["path"])
-    _register_dataset(conn, dataset_id, info)
-    if not directory.exists():
-        return 0
-    if refresh:
-        _clear_dataset(conn, dataset_id)
-
-    total = 0
-    for position, file_path in enumerate(
-        sorted(directory.glob("*.md")) + sorted(directory.glob("*.docx"))
-    ):
-        external_id = file_path.stem
-        title = file_path.stem.replace("_", " ")
-        summary = None
-        published_at = datetime.utcfromtimestamp(
-            file_path.stat().st_mtime
-        ).isoformat(timespec="seconds") + "Z"
-        record_id = _make_record_id(dataset_id, external_id, str(file_path), position)
-        metadata = {
-            "file": file_path.name,
-            "size": file_path.stat().st_size,
-            "format": file_path.suffix.lstrip("."),
-        }
-        _store_record(
-            conn,
-            record_id,
-            dataset_id,
-            external_id=external_id,
-            title=title,
-            summary=summary,
-            published_at=published_at,
-            content_path=str(file_path),
-            metadata=metadata,
-            source_path=str(file_path),
-        )
-        total += 1
-    conn.commit()
-    return total
+    return _ingest(conn, "generated_articles", refresh)
 
 
 HANDLERS = {
@@ -1414,18 +1496,42 @@ HANDLERS = {
 
 
 def ingest_all(refresh: bool = False) -> Dict[str, int]:
-    with get_connection() as conn:
-        results: Dict[str, int] = {}
-        for dataset_id, handler in HANDLERS.items():
-            results[dataset_id] = handler(conn, refresh=refresh)
-        seed_default_taxonomy(conn)
-        auto_label_records(conn, refresh=refresh)
-        conn.commit()
+    """Reconcile each dataset independently. Refresh first backs up an existing catalog.
+
+    Neither mode deletes missing observations. Counts include unchanged inputs.
+    """
+    source = Path(config.DATAPORTAL_DB_PATH)
+    if refresh and os.path.lexists(source):
+        _backup(source)
+    with closing(get_connection()) as conn:
+        results = {}
+        for dataset, handler in HANDLERS.items():
+            try:
+                results[dataset] = handler(conn, refresh=False)
+            except IngestionError:
+                raise
+            except Exception:
+                raise IngestionError(f"{dataset}: handler failed") from None
         return results
 
 
 if __name__ == "__main__":
-    counts = ingest_all()
-    for dataset_id, total in counts.items():
-        print(f"{dataset_id}: {total} records ingested")
-
+    parser = argparse.ArgumentParser(description="Local Data Portal maintenance")
+    commands = parser.add_subparsers(dest="command")
+    for command in ("backup", "restore"):
+        sub = commands.add_parser(command)
+        sub.add_argument("source", type=Path)
+        sub.add_argument("destination", type=Path)
+    args = parser.parse_args()
+    if args.command:
+        try:
+            copy_catalog(args.source, args.destination)
+        except (FileExistsError, FileNotFoundError):
+            parser.error("source missing or destination already exists")
+        except IngestionError as exc:
+            parser.error(str(exc))
+        except (OSError, sqlite3.Error, ValueError, TypeError):
+            parser.error("check source catalog, destination directory and permissions")
+    else:
+        for dataset_id, total in ingest_all().items():
+            print(f"{dataset_id}: {total} records ingested")

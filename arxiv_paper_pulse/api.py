@@ -24,6 +24,7 @@ from .beehiiv_reader import BeehiivReader, get_stored_articles
 from pydantic import BaseModel
 from typing import List, Literal, Optional
 from .dataportal import (
+    IngestionError,
     ingest_all,
     fetch_topics,
     fetch_indicators,
@@ -658,13 +659,15 @@ async def dataportal_ingest(refresh: bool = False):
     Trigger dataportal ingestion pipeline.
 
     Args:
-        refresh: If True, clears existing dataportal tables before ingesting.
+        refresh: Back up an existing catalog, then reconcile without deleting history.
     """
     try:
         counts = ingest_all(refresh=refresh)
         return {"status": "success", "datasets": counts}
-    except Exception as exc:
-        raise HTTPException(status_code=500, detail=f"Ingestion failed: {exc}")
+    except IngestionError as exc:
+        raise HTTPException(status_code=500, detail=f"Ingestion failed: {exc}") from None
+    except Exception:
+        raise HTTPException(status_code=500, detail="Ingestion failed") from None
 
 
 @app.get("/api/v1/dataportal/topics")
