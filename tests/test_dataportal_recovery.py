@@ -522,3 +522,145 @@ def test_r5_identity_only_replay(catalog, item):
     assert row["metadata"]["raw"] == item
     assert row["id"] == portal._make_record_id("arxiv_raw", None, str(catalog), 0)
     assert list(analyze_papers([item])["revisions"]) == ["arxiv:2501.12345v2"]
+
+
+@pytest.fixture
+def legacy_summary(catalog, monkeypatch):
+    # Use the historical DDL and stored key, independent of the current writer.
+    dump = Path(__file__).with_name("fixtures") / "portal_legacy_summary.sql"
+    db = Path(config.DATAPORTAL_DB_PATH)
+    with closing(sqlite3.connect(db)) as conn:
+        conn.executescript(dump.read_text(encoding="utf-8"))
+    for name, info in portal.DATASETS.items():
+        assert Path(name).resolve() == Path(info["path"])
+        monkeypatch.setitem(info, "path", name)
+    item = dict(id="p1", title="A", summary="plain summary", analysis={"key_findings": ["example"]})
+    write(Path(config.SUMMARY_DIR) / "s.json", [item])
+    assert portal.fetch_data()["data"][0]["metadata"]["raw"] == item
+    return db, item
+
+
+@pytest.mark.parametrize("refresh", [False, True])
+def test_r6_legacy_replay(legacy_summary, refresh):
+    db, item = legacy_summary
+    before = state(db)
+    assert portal.ingest_all(refresh=refresh)["arxiv_summaries"] == 1
+    row, = portal.fetch_data()["data"]
+    assert row["id"] == before[0][0][0]
+    assert row["summary"] == item["summary"]
+    assert row["metadata"]["raw"] == item
+
+
+@pytest.mark.anyio
+async def test_r6_legacy_restore(legacy_summary, monkeypatch):
+    db, item = legacy_summary
+    restored = db.with_name("restored.db")
+    portal.copy_catalog(db, restored)
+    assert state(restored) == state(db)
+    monkeypatch.setattr(config, "DATAPORTAL_DB_PATH", str(restored))
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app),
+                                 base_url="http://test") as client:
+        response = await client.get("/api/v1/dataportal/data")
+        assert response.status_code == 200
+        row, = response.json()["data"]
+        assert row["metadata"]["raw"] == item
+
+
+@pytest.mark.parametrize("refresh", [False, True])
+@pytest.mark.parametrize("change", [
+    None, {"title": None}, {"summary": ""}, {"published": "  "}, {"categories": []},
+])
+def test_r7_sparse_replacement(catalog, refresh, change):
+    original = dict(id="p", title="Paper", summary="Evidence", published="2025-01-01",
+                    categories=["physics.optics"])
+    file = Path(config.SUMMARY_DIR) / "s.json"
+    write(file, [original])
+    portal.ingest_all()
+    before = state()
+    write(file.with_name("earlier.json"), [dict(original, id="other")])
+    write(file, [{"id": "p"} if change is None else dict(original, **change)])
+    try:
+        with pytest.raises(portal.IngestionError, match="arxiv_summaries"):
+            portal.ingest_all(refresh=refresh)
+    finally:
+        assert state() == before
+
+
+@pytest.mark.parametrize("payload", [
+    '[{"id":"p","summary":"Evidence","summary":null}]',
+    r'[{"id":"p","summary":"Evidence","extra":{"name":1,"n\u0061me":2}}]',
+])
+def test_r7_duplicate_keys(catalog, payload):
+    file = Path(config.SUMMARY_DIR) / "s.json"
+    write(file, [{"id": "p", "summary": "Evidence"}])
+    portal.ingest_all()
+    before = state()
+    file.write_text(payload)
+    with pytest.raises(portal.IngestionError, match="duplicate"):
+        portal.ingest_all()
+    assert state() == before
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("extra", [{"query": chr(0xd800)}, {"nested": [{chr(0xdc00): "x"}]}])
+async def test_r8_unicode_restore(catalog, extra, monkeypatch):
+    write(catalog, [dict(A, query="Δ 🌍")])
+    portal.ingest_all()
+    db = Path(config.DATAPORTAL_DB_PATH)
+    backup = db.with_name("good.db")
+    portal.copy_catalog(db, backup)
+    damaged = db.with_name("bad.db")
+    portal.copy_catalog(backup, damaged)
+    with closing(sqlite3.connect(damaged)) as conn, conn:
+        info = json.loads(conn.execute("SELECT metadata FROM records").fetchone()[0])
+        info["raw"].update(extra)
+        conn.execute("UPDATE records SET metadata=?", (json.dumps(info),))
+    prior = state(damaged)
+    restored = db.with_name("restored.db")
+    with pytest.raises(portal.IngestionError):
+        portal.copy_catalog(damaged, restored)
+    assert not restored.exists() and state(damaged) == prior
+    portal.copy_catalog(backup, restored)
+    monkeypatch.setattr(config, "DATAPORTAL_DB_PATH", str(restored))
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app),
+                                 base_url="http://test") as client:
+        response = await client.get("/api/v1/dataportal/data")
+        assert response.status_code == 200
+        assert response.json()["data"][0]["metadata"]["raw"]["query"] == "Δ 🌍"
+
+
+@pytest.mark.parametrize("key", ["broken", "A" * 64, "z" * 64, "0" * 63, "a" * 65])
+def test_r9_invalid_observation_key(catalog, key):
+    write(catalog, [A])
+    portal.ingest_all()
+    db = Path(config.DATAPORTAL_DB_PATH)
+    backup = db.with_name("copy.db")
+    portal.copy_catalog(db, backup)
+    with closing(sqlite3.connect(backup)) as conn, conn:
+        conn.execute("PRAGMA foreign_keys=ON")
+        conn.execute("BEGIN")
+        conn.execute("PRAGMA defer_foreign_keys=ON")
+        conn.execute("UPDATE records SET id=?", (key,))
+        conn.execute("UPDATE record_labels SET record_id=?", (key,))
+    prior = state(backup)
+    target = db.with_name("restored.db")
+    with pytest.raises(portal.IngestionError):
+        portal.copy_catalog(backup, target)
+    assert not target.exists() and state(backup) == prior
+    check(1)
+
+
+def test_r7_feed_alias_edits_and_empty_wrapper(catalog):
+    file = Path(config.BEEHIIV_DATA_DIR) / "feed.json"
+    file.write_text(json.dumps({"articles": [{"id": "f", "title": "News", "summary": "Original"}]}))
+    portal.ingest_all()
+    before = state()
+    write(file, [{"id": "f", "title": "Lost summary"}])
+    with pytest.raises(portal.IngestionError):
+        portal.ingest_all()
+    assert state() == before
+    write(file, [{"id": "f", "title": "Updated", "content": "New"}])
+    portal.ingest_all(refresh=True)
+    row, = portal.fetch_data()["data"]
+    assert row["id"] == before[0][0][0]
+    assert row["summary"] == "New"

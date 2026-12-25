@@ -130,6 +130,8 @@ Both commands use SQLite's online backup API and verify the reopened copy before
 
 `ingest_all()` and `POST /api/v1/dataportal/ingest` reconcile one dataset at a time. Python `refresh=True` or HTTP `?refresh=true` first saves a verified copy of an existing catalog under `DATAPORTAL_DATA_DIR/backups/`. Keep this directory private and manage retention manually. A failed backup blocks refresh. Neither mode removes records when files disappear or arrays are empty. Counts include unchanged inputs. Keep the same working directory and paths for replay. Save changed raw evidence as a new snapshot. Conflicts at the same observation key fail the batch.
 
+For an existing summary or newsletter article, supply a complete replacement. Populated fields can change, but omitting them or replacing them with nulls, blank strings or empty containers fails the dataset. A text summary can coexist with structured analysis. Duplicate JSON keys and invalid Unicode are rejected. Recovery checks the format of observation IDs. Keep the original snapshots to verify historical positions.
+
 On an ingestion error (HTTP 500), earlier datasets may already be committed. Correct the indicated source and retry. See [the recovery checkpoint](./_work_efforts_/00-09_project_management/00_organization/00.18_database_integrity_and_recovery.md) for validation, failure cases and limitations.
 
 ### Environment Setup

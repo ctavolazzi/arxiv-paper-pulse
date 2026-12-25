@@ -3,6 +3,7 @@ import hashlib
 import json
 import math
 import os
+import re
 import sqlite3
 import tempfile
 from contextlib import closing, contextmanager
@@ -459,6 +460,35 @@ def _make_record_id(
     return hashlib.sha256(base.encode("utf-8")).hexdigest()
 
 
+def _blank(value):
+    # Zero and False are legitimate JSON values.
+    if isinstance(value, str):
+        return not value.strip()
+    if isinstance(value, dict):
+        return all(_blank(v) for v in value.values())
+    if isinstance(value, list):
+        return all(_blank(v) for v in value)
+    return value is None
+
+
+def _loses_evidence(old, new):
+    """Allow edits, but reject a populated field becoming absent or blank."""
+    if _blank(old):
+        return False
+    if _blank(new):
+        return True
+    if isinstance(old, dict):
+        return not isinstance(new, dict) or any(
+            _loses_evidence(value, new.get(key)) for key, value in old.items()
+        )
+    return isinstance(old, list) and not isinstance(new, list)
+
+
+def _mutable_evidence(metadata, dataset):
+    fields, extra = _record_fields(metadata["raw"], dataset)
+    return {"fields": fields, "extra": extra, "feed": metadata.get("feed")}
+
+
 def _store_record(
     conn: sqlite3.Connection,
     record_id: str,
@@ -472,15 +502,18 @@ def _store_record(
     metadata: Dict[str, Any],
     source_path: Optional[str],
 ) -> None:
-    if dataset_id == "arxiv_raw":
-        prior = conn.execute(
-            "SELECT metadata, source_path, external_id FROM records WHERE id=?", (record_id,)
-        ).fetchone()
-        if prior:
-            if (json.loads(prior[0]) != metadata or prior[1] != source_path
-                    or prior[2] != (str(external_id) if external_id is not None else None)):
-                raise IngestionError("conflicting raw observation")
-            return
+    prior = conn.execute(
+        "SELECT metadata, source_path, external_id FROM records WHERE id=?", (record_id,)
+    ).fetchone()
+    if prior and dataset_id == "arxiv_raw":
+        if (_load_json(prior[0]) != metadata or prior[1] != source_path
+                or prior[2] != (str(external_id) if external_id is not None else None)):
+            raise IngestionError("conflicting raw observation")
+        return
+    if prior and dataset_id in ("arxiv_summaries", "beehiiv_articles"):
+        old = _mutable_evidence(_load_json(prior[0]), dataset_id)
+        if _loses_evidence(old, _mutable_evidence(metadata, dataset_id)):
+            raise IngestionError("replacement would clear existing evidence")
 
     now = utc_now()
     conn.execute(
@@ -756,6 +789,9 @@ def _required_labels(conn, dataset):
     indicator = DATASET_INDICATOR_MAP[dataset]
     rows = conn.execute("SELECT id, metadata FROM records WHERE dataset_id=?", (dataset,))
     for key, metadata in rows:
+        # This scan runs before commit and when verifying a reopened copy.
+        if not isinstance(key, str) or not re.fullmatch(r"[0-9a-f]{64}", key):
+            raise IngestionError("invalid observation ID")
         for topic, confidence in _infer_topics(dataset, json.loads(metadata), indicator):
             yield (key, topic, indicator), confidence
 
@@ -1321,7 +1357,7 @@ def _verify_record(row):
     source = "beehiiv" if dataset == "beehiiv_articles" else dataset
     if info.get("source") != source or (source == "beehiiv" and not isinstance(info.get("feed"), dict)):
         raise IngestionError("invalid record source")
-    fields = _record_fields(info.get("raw"), dataset)
+    fields, _ = _record_fields(info.get("raw"), dataset)
     # SQLite stores external IDs with TEXT affinity, including legacy integers.
     if fields["external_id"] is not None:
         fields["external_id"] = str(fields["external_id"])
@@ -1397,54 +1433,74 @@ def _load_json(text):
             raise IngestionError("invalid JSON number")
         return value
 
+    def unique_keys(pairs):
+        obj = {}
+        for key, value in pairs:
+            if key in obj:
+                raise IngestionError("duplicate JSON key")
+            obj[key] = value
+        return obj
+
     # parse_constant handles Infinity/NaN, parse_float also catches 1e999.
-    return json.loads(text, parse_float=finite_number, parse_constant=finite_number)
+    result = json.loads(text, parse_float=finite_number, parse_constant=finite_number,
+                        object_pairs_hook=unique_keys)
+    # Escaped unpaired surrogates can survive decoding but break HTTP output.
+    try:
+        json.dumps(result, ensure_ascii=False, allow_nan=False).encode("utf-8")
+    except UnicodeEncodeError:
+        raise IngestionError("invalid JSON Unicode") from None
+    return result
 
 
 def _record_fields(item, dataset):
-    """Validate supplied values before applying legacy fallback precedence."""
+    """Separate projected fields from supplementary metadata without changing the input."""
     if not isinstance(item, dict):
         raise IngestionError("invalid record")
-    ids = ("id", "entry_id", "paper_id", "arxiv_id")
-    text = ("title", "summary", "published", "url")
+    extra = item.copy()
+
+    def pick(*keys, identifier=False):
+        # Validate each candidate before fallback, including falsey values.
+        # Once selected, later aliases may hold structured supplementary data.
+        value = None
+        for key in keys:
+            value = extra.pop(key, None)
+            if value is not None and not isinstance(value, str):
+                if not identifier or type(value) is not int:
+                    raise IngestionError("invalid record field")
+            if value:
+                return value
+        return value  # Keep the legacy last fallback (including an empty string).
+
     if dataset == "beehiiv_articles":
-        ids = ("id", "guid")
-        text += ("link", "content", "published_at", "date_published")
-    elif dataset == "arxiv_summaries":
-        text += ("paper_title", "analysis", "content", "published_at", "date", "pdf_path", "pdf_url")
+        content = pick("link")
+        external = pick("id", "guid", identifier=True) or content
+        title = pick("title")
+        summary = pick("summary", "content")
+        published = pick("published", "published_at", "date_published")
     else:
-        text += ("abstract", "updated", "pdf_url")
-    if (any(item.get(k) is not None and type(item[k]) not in (str, int) for k in ids)
-            or any(item.get(k) is not None and not isinstance(item[k], str) for k in text)):
+        external = pick("id", "entry_id", "paper_id", "arxiv_id", identifier=True)
+        if dataset == "arxiv_summaries":
+            title = pick("title", "paper_title")
+            summary = pick("summary", "analysis", "content")
+            published = pick("published", "published_at", "date")
+            content = pick("pdf_path", "pdf_url")
+        else:
+            title = pick("title")
+            summary = pick("summary", "abstract")
+            published = pick("published", "updated")
+            content = pick("pdf_url")
+
+    if item.get("url") is not None and not isinstance(item["url"], str):
         raise IngestionError("invalid record field")
-
-    external = item.get("id") or item.get("entry_id") or item.get("paper_id") or item.get("arxiv_id")
-    title = item.get("title")
-    published = item.get("published")
-    summary = item.get("summary")
-    content = item.get("pdf_url")
-    if dataset == "beehiiv_articles":
-        external = item.get("id") or item.get("guid") or item.get("link")
-        published = published or item.get("published_at") or item.get("date_published")
-        summary = summary or item.get("content")
-        content = item.get("link")
-    elif dataset == "arxiv_summaries":
-        title = title or item.get("paper_title")
-        summary = summary or item.get("analysis") or item.get("content")
-        published = published or item.get("published_at") or item.get("date")
-        content = item.get("pdf_path") or content
-    else:
-        summary = summary or item.get("abstract")
-        published = published or item.get("updated")
-
     evidence = (external, title, summary, item.get("url"))
     if type(external) is not int and not any(v and v.strip() for v in evidence):
         # A PDF link alone can identify a revision. Do not derive a new
         # external_id here, since that would change the saved observation key.
         if dataset == "beehiiv_articles" or resolve_identity(item)[0] is None:
             raise IngestionError("missing record evidence")
-    return dict(external_id=external, title=title, summary=summary,
-                published_at=published, content_path=content)
+    fields = dict(external_id=external, title=title, summary=summary,
+                  published_at=published, content_path=content)
+    return fields, extra
 
 
 def _json_rows(path, dataset):
@@ -1459,7 +1515,7 @@ def _json_rows(path, dataset):
         raise IngestionError("expected a JSON record array")
     for position, item in enumerate(items):
         try:
-            fields = _record_fields(item, dataset)
+            fields, _ = _record_fields(item, dataset)
         except IngestionError as exc:
             raise IngestionError(f"invalid record at position {position}: {exc}") from None
         metadata = {"file": path.name, "source": dataset, "raw": item}
