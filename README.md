@@ -79,8 +79,10 @@ From the checkout in Bash with Python 3.12, create a disposable environment and 
 python -m venv .venv
 source .venv/bin/activate
 python -m pip install -e . 'pytest>=8.3.4,<9' 'python-dotenv>=1.2'
-env -u GEMINI_API_KEY -u GOOGLE_API_KEY PYTHON_DOTENV_DISABLED=1 BEEHIIV_AUTO_POLL=false \
-  python -m pytest -q tests/test_{retrieval,paper_identity,core,dataportal,cli_article_selection,gui_crawl}.py \
+portal_tmp=$(mktemp -d)
+DATAPORTAL_DATA_DIR="$portal_tmp" DATAPORTAL_DB_PATH="$portal_tmp/test.db" \
+  env -u GEMINI_API_KEY -u GOOGLE_API_KEY PYTHON_DOTENV_DISABLED=1 BEEHIIV_AUTO_POLL=false \
+  python -m pytest -q tests/test_{retrieval,paper_identity,core,dataportal,dataportal_recovery,cli_article_selection,gui_crawl}.py \
   tests/test_api_endpoints.py::TestBasicEndpoints \
   tests/test_briefing.py::{test_initialize_briefing_file,test_update_briefing_report,test_markdown_formatting} \
   tests/test_gemini_features.py::{TestModelSelection,TestPDFProcessing,TestStructuredOutput,TestContextCaching,TestMultiPaperAnalysis,TestURLContext}
@@ -97,6 +99,40 @@ To check schema 2, run the following command once. It requests up to three robot
 ```bash
 env -u GEMINI_API_KEY -u GOOGLE_API_KEY PYTHON_DOTENV_DISABLED=1 timeout 90 python tests/live_metadata.py
 ```
+
+### Back up and restore the Data Portal
+
+Run this Bash example after the editable install above. The subshell uses a new working directory and a synthetic paper. Keep the printed directory to inspect the files.
+
+```bash
+(
+  set -eu
+  unset GEMINI_API_KEY GOOGLE_API_KEY
+  export PYTHON_DOTENV_DISABLED=1 BEEHIIV_AUTO_POLL=false
+  root=$(mktemp -d)
+  cd "$root"
+  echo "$root"
+  export DATAPORTAL_DATA_DIR="$root/catalog"
+  export DATAPORTAL_DB_PATH="$root/catalog/live.db"
+  mkdir -p arxiv_paper_pulse/data/raw
+  echo '[{"id":"2501.12345v1","title":"Example"}]' > arxiv_paper_pulse/data/raw/one.json
+
+  python -m arxiv_paper_pulse.dataportal
+  python -m arxiv_paper_pulse.dataportal backup "$DATAPORTAL_DB_PATH" "$root/backup.db"
+  python -c 'from arxiv_paper_pulse import dataportal as p; assert p.ingest_all()["arxiv_raw"] == 1; assert p.fetch_data()["total"] == 1'
+  python -c 'from arxiv_paper_pulse import dataportal as p; print(p.ingest_all(refresh=True))'
+  python -m arxiv_paper_pulse.dataportal restore "$root/backup.db" "$root/restored.db"
+  DATAPORTAL_DB_PATH="$root/restored.db" python -c 'from arxiv_paper_pulse import dataportal as p; data=p.fetch_data(); assert data["total"] == 1; print(data["data"][0]["metadata"])'
+)
+```
+
+Both commands use SQLite's online backup API and verify the reopened copy before publishing it. Choose a **fresh destination** outside source directories and version control. Stop writers before switching the portal to a restored path. Set `DATAPORTAL_DB_PATH` before starting Python. Keep the original and the separate source files until you verify your records, labels and provenance. The database contains metadata and paths, so back up external documents separately.
+
+`ingest_all()` and `POST /api/v1/dataportal/ingest` reconcile one dataset at a time. Python `refresh=True` or HTTP `?refresh=true` first saves a verified copy of an existing catalog under `DATAPORTAL_DATA_DIR/backups/`. Keep this directory private and manage retention manually. A failed backup blocks refresh. Neither mode removes records when files disappear or arrays are empty. Counts include unchanged inputs. Keep the same working directory and paths for replay. Save changed raw evidence as a new snapshot. Conflicts at the same observation key fail the batch.
+
+For an existing summary or newsletter article, supply a complete replacement. Populated fields can change, but omitting them or replacing them with nulls, blank strings or empty containers fails the dataset. A text summary can coexist with structured analysis. Duplicate JSON keys and invalid Unicode are rejected. Recovery checks the format of observation IDs. Keep the original snapshots to verify historical positions.
+
+On an ingestion error (HTTP 500), earlier datasets may already be committed. Correct the indicated source and retry. See [the recovery checkpoint](./_work_efforts_/00-09_project_management/00_organization/00.18_database_integrity_and_recovery.md) for validation, failure cases and limitations.
 
 ### Environment Setup
 
