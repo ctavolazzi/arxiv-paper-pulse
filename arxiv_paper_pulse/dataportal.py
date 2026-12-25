@@ -15,6 +15,7 @@ from uuid import uuid4
 from pydantic import BaseModel, Field
 
 from . import config
+from .paper_identity import resolve_identity
 
 
 DATASETS: Dict[str, Dict[str, Any]] = {
@@ -271,20 +272,24 @@ class IngestionError(RuntimeError):
 
 @contextmanager
 def _transaction(conn):
-    # An outermost SAVEPOINT commits on RELEASE. Inside a caller's transaction
-    # it isolates this operation without taking ownership of the caller's work.
-    if not conn.in_transaction:
+    nested = conn.in_transaction
+    if not nested:
         conn.execute("PRAGMA foreign_keys = ON")
     if conn.execute("PRAGMA foreign_keys").fetchone()[0] != 1:
         raise IngestionError("Foreign keys must be enabled before ingestion")
-    conn.execute("SAVEPOINT portal_write")
+    conn.execute("SAVEPOINT portal_write" if nested else "BEGIN")
     try:
         yield
-        conn.execute("RELEASE portal_write")
+        conn.execute("RELEASE portal_write" if nested else "COMMIT")
     except BaseException:
+        # SQLITE_BUSY can leave a failed COMMIT active. Retrying RELEASE on
+        # an outermost savepoint would try to commit again under the same lock.
         if conn.in_transaction:
-            conn.execute("ROLLBACK TO portal_write")
-            conn.execute("RELEASE portal_write")
+            if nested:
+                conn.execute("ROLLBACK TO portal_write")
+                conn.execute("RELEASE portal_write")
+            else:
+                conn.execute("ROLLBACK")
         raise
 
 
@@ -512,7 +517,7 @@ def _store_record(
             summary,
             published_at,
             content_path,
-            json.dumps(metadata, ensure_ascii=False, sort_keys=True),
+            json.dumps(metadata, ensure_ascii=False, sort_keys=True, allow_nan=False),
             source_path,
             now,
             now,
@@ -1290,15 +1295,38 @@ def _verify_copy(original, copy):
         ):
             if set(expected).difference(row[0] for row in copy.execute(f"SELECT id FROM {table}")):
                 raise IngestionError("incomplete catalog taxonomy")
+    records = copy.cursor()
+    records.row_factory = sqlite3.Row
+    for row in records.execute("SELECT * FROM records"):
+        _verify_record(row)
+    for (confidence,) in copy.execute("SELECT confidence FROM record_labels WHERE confidence IS NOT NULL"):
+        if not isinstance(confidence, (int, float)) or not math.isfinite(confidence):
+            raise IngestionError("invalid label confidence")
     for dataset in DATASETS:
         _validate_labels(copy, dataset, dict(_required_labels(copy, dataset)))
-    records = copy.execute("SELECT id, dataset_id, source_path, metadata FROM records")
-    for key, dataset, path, metadata in records:
-        info = json.loads(metadata)
-        if (not key or dataset not in DATASETS or not path or not isinstance(info, dict)
-                or info.get("file") != Path(path).name
-                or (dataset != "generated_articles" and not isinstance(info.get("raw"), dict))):
-            raise IngestionError("incomplete record provenance")
+
+
+def _verify_record(row):
+    dataset, path = row["dataset_id"], row["source_path"]
+    info = _load_json(row["metadata"])
+    if (not row["id"] or dataset not in DATASETS or not path or not isinstance(info, dict)
+            or info.get("file") != Path(path).name):
+        raise IngestionError("incomplete record provenance")
+    if dataset == "generated_articles":
+        if (info.get("format") != Path(path).suffix[1:] or row["content_path"] != path
+                or type(info.get("size")) is not int or info["size"] < 0):
+            raise IngestionError("invalid generated article metadata")
+        return
+
+    source = "beehiiv" if dataset == "beehiiv_articles" else dataset
+    if info.get("source") != source or (source == "beehiiv" and not isinstance(info.get("feed"), dict)):
+        raise IngestionError("invalid record source")
+    fields = _record_fields(info.get("raw"), dataset)
+    # SQLite stores external IDs with TEXT affinity, including legacy integers.
+    if fields["external_id"] is not None:
+        fields["external_id"] = str(fields["external_id"])
+    if any(row[k] != value for k, value in fields.items()):
+        raise IngestionError("record does not match its source metadata")
 
 
 def _read_only(path):
@@ -1362,11 +1390,65 @@ def _sources(dataset):
     return [path for suffix in suffixes for path in files if path.suffix == suffix]
 
 
-def _json_rows(path, dataset):
-    def reject_constant(_):
-        raise IngestionError("invalid JSON number")
+def _load_json(text):
+    def finite_number(token):
+        value = float(token)
+        if not math.isfinite(value):
+            raise IngestionError("invalid JSON number")
+        return value
 
-    payload = json.loads(path.read_text(encoding="utf-8"), parse_constant=reject_constant)
+    # parse_constant handles Infinity/NaN, parse_float also catches 1e999.
+    return json.loads(text, parse_float=finite_number, parse_constant=finite_number)
+
+
+def _record_fields(item, dataset):
+    """Validate supplied values before applying legacy fallback precedence."""
+    if not isinstance(item, dict):
+        raise IngestionError("invalid record")
+    ids = ("id", "entry_id", "paper_id", "arxiv_id")
+    text = ("title", "summary", "published", "url")
+    if dataset == "beehiiv_articles":
+        ids = ("id", "guid")
+        text += ("link", "content", "published_at", "date_published")
+    elif dataset == "arxiv_summaries":
+        text += ("paper_title", "analysis", "content", "published_at", "date", "pdf_path", "pdf_url")
+    else:
+        text += ("abstract", "updated", "pdf_url")
+    if (any(item.get(k) is not None and type(item[k]) not in (str, int) for k in ids)
+            or any(item.get(k) is not None and not isinstance(item[k], str) for k in text)):
+        raise IngestionError("invalid record field")
+
+    external = item.get("id") or item.get("entry_id") or item.get("paper_id") or item.get("arxiv_id")
+    title = item.get("title")
+    published = item.get("published")
+    summary = item.get("summary")
+    content = item.get("pdf_url")
+    if dataset == "beehiiv_articles":
+        external = item.get("id") or item.get("guid") or item.get("link")
+        published = published or item.get("published_at") or item.get("date_published")
+        summary = summary or item.get("content")
+        content = item.get("link")
+    elif dataset == "arxiv_summaries":
+        title = title or item.get("paper_title")
+        summary = summary or item.get("analysis") or item.get("content")
+        published = published or item.get("published_at") or item.get("date")
+        content = item.get("pdf_path") or content
+    else:
+        summary = summary or item.get("abstract")
+        published = published or item.get("updated")
+
+    evidence = (external, title, summary, item.get("url"))
+    if type(external) is not int and not any(v and v.strip() for v in evidence):
+        # A PDF link alone can identify a revision. Do not derive a new
+        # external_id here, since that would change the saved observation key.
+        if dataset == "beehiiv_articles" or resolve_identity(item)[0] is None:
+            raise IngestionError("missing record evidence")
+    return dict(external_id=external, title=title, summary=summary,
+                published_at=published, content_path=content)
+
+
+def _json_rows(path, dataset):
+    payload = _load_json(path.read_text(encoding="utf-8"))
     items = payload
     feed = {}
     if isinstance(payload, dict):
@@ -1376,38 +1458,14 @@ def _json_rows(path, dataset):
     if not isinstance(items, list):
         raise IngestionError("expected a JSON record array")
     for position, item in enumerate(items):
-        if not isinstance(item, dict):
-            raise IngestionError(f"invalid record at position {position}")
+        try:
+            fields = _record_fields(item, dataset)
+        except IngestionError as exc:
+            raise IngestionError(f"invalid record at position {position}: {exc}") from None
         metadata = {"file": path.name, "source": dataset, "raw": item}
-        external = item.get("id") or item.get("entry_id") or item.get("paper_id") or item.get("arxiv_id")
-        title = item.get("title")
-        published = item.get("published")
-        summary = item.get("summary")
-        content = item.get("pdf_url")
         if dataset == "beehiiv_articles":
             metadata.update(source="beehiiv", feed=feed)
-            external = item.get("id") or item.get("guid") or item.get("link")
-            published = published or item.get("published_at") or item.get("date_published")
-            summary = summary or item.get("content")
-            content = item.get("link")
-        elif dataset == "arxiv_summaries":
-            title = title or item.get("paper_title")
-            summary = summary or item.get("analysis") or item.get("content")
-            published = published or item.get("published_at") or item.get("date")
-            content = item.get("pdf_path") or content
-        else:
-            summary = summary or item.get("abstract")
-            published = published or item.get("updated")
-
-        fields = (title, summary, published, content)
-        evidence = (external, title, summary, item.get("url"))
-        has_text = any(isinstance(v, str) and v.strip() for v in evidence)
-        if ((not has_text and type(external) is not int)
-                or (external is not None and type(external) not in (str, int))
-                or any(v is not None and not isinstance(v, str) for v in fields)):
-            raise IngestionError(f"invalid record at position {position}")
-        yield position, dict(external_id=external, title=title, summary=summary,
-                             published_at=published, content_path=content, metadata=metadata)
+        yield position, dict(fields, metadata=metadata)
 
 
 def _read_batch(dataset):

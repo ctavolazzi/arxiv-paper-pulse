@@ -395,3 +395,130 @@ def test_reconcile_invisible_legacy_record(catalog):
     assert portal.ingest_all()["arxiv_raw"] == 0
     check(1)
     assert state()[0] == records
+
+
+@pytest.mark.parametrize("refresh", [False, True])
+@pytest.mark.parametrize("bad", [
+    {"title": [], "summary": {}, "published": []},
+    {"title": False, "paper_title": "fallback"},
+    {"summary": 0, "content": "fallback"},
+    {"id": [], "entry_id": "A"},
+])
+def test_r1_invalid_replacement(catalog, refresh, bad):
+    summary = Path(config.SUMMARY_DIR) / "s.json"
+    original = dict(id="A", title="Saved title", summary="Original research",
+                    published="2025-01-22", categories=["physics.optics"])
+    write(summary, [original])
+    portal.ingest_all()
+    before = state()
+    write(summary, [dict(original, **bad)])
+    try:
+        with pytest.raises(portal.IngestionError, match="arxiv_summaries.*position 0"):
+            portal.ingest_all(refresh=refresh)
+    finally:
+        assert state() == before
+
+
+def test_r2_busy_commit_retry_on_same_connection(catalog):
+    write(catalog, [A])
+    portal.ingest_all()
+    before = state()
+    write(catalog, [A, {"id": "B"}])
+    with closing(portal.get_connection()) as writer, closing(portal.get_connection()) as reader:
+        assert writer.execute("PRAGMA journal_mode=DELETE").fetchone()[0] == "delete"
+        writer.execute("PRAGMA busy_timeout=0")
+        reader.execute("BEGIN")
+        assert reader.execute("SELECT count(*) FROM records").fetchone()[0] == 1
+        with pytest.raises(portal.IngestionError):
+            portal.ingest_arxiv_raw(writer)
+        idle_after_failure = not writer.in_transaction
+        reader.rollback()
+        assert writer.execute("SELECT count(*) FROM records").fetchone()[0] == 1
+        assert portal.ingest_arxiv_raw(writer) == 2
+        idle_after_retry = not writer.in_transaction
+    check(2)
+    assert idle_after_failure and idle_after_retry
+    assert before[0][0] in state()[0] and before[1][0] in state()[1]
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("number", ["1e999", "-1e999"])
+async def test_r3_nested_overflow_http(catalog, monkeypatch, number):
+    write(catalog, [A])
+    portal.ingest_all()
+    before = state()
+    second = catalog.with_name("other.json")
+    second.write_text('[{"id":"B","nested":[{"score":' + number + '}]}]')
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app),
+                                 base_url="http://test") as client:
+        result = await client.post("/api/v1/dataportal/ingest")
+        assert result.status_code == 500
+        assert "arxiv_raw" in result.json()["detail"]
+        assert state() == before
+        second.write_text('[{"id":"B","nested":[{"score":1e30}]}]')
+        assert (await client.post("/api/v1/dataportal/ingest")).status_code == 200
+        backup = catalog.parents[1] / "saved.db"
+        restored = backup.with_name("restored.db")
+        portal.copy_catalog(config.DATAPORTAL_DB_PATH, backup)
+        portal.copy_catalog(backup, restored)
+        monkeypatch.setattr(config, "DATAPORTAL_DB_PATH", str(restored))
+        response = await client.get("/api/v1/dataportal/data")
+        assert response.status_code == 200
+        assert response.json()["total"] == 2
+        row, = [r for r in response.json()["data"] if r["external_id"] == "B"]
+        assert row["metadata"]["raw"]["nested"] == [{"score": 1e30}]
+
+
+@pytest.mark.parametrize("damage", ["Infinity", "1e999", "confidence"])
+def test_r3_nonfinite_backup(catalog, damage):
+    write(catalog, [A])
+    portal.ingest_all()
+    with closing(portal.get_connection()) as conn, conn:
+        if damage == "confidence":
+            conn.execute("UPDATE record_labels SET confidence=?", (float("inf"),))
+        else:
+            conn.execute("UPDATE records SET metadata=replace(metadata, ?, ?)",
+                         ('"query": "one"', '"query": "one", "extra": [' + damage + ']'))
+    target = catalog.parents[1] / "copy.db"
+    with pytest.raises(portal.IngestionError):
+        portal.copy_catalog(config.DATAPORTAL_DB_PATH, target)
+    assert not target.exists()
+
+
+@pytest.mark.parametrize("change", [
+    {"raw": {}}, {"raw": {"id": "other", "title": "A"}},
+    {"raw": {"id": "2501.12345v1"}}, {"source": "beehiiv"},
+])
+def test_r4_incomplete_evidence(catalog, change):
+    write(catalog, [A])
+    portal.ingest_all()
+    before = state()
+    backup = catalog.parents[1] / "saved.db"
+    target = backup.with_name("restored.db")
+    portal.copy_catalog(config.DATAPORTAL_DB_PATH, backup)
+    with closing(sqlite3.connect(backup)) as conn, conn:
+        info = json.loads(conn.execute("SELECT metadata FROM records").fetchone()[0])
+        info.update(change)
+        conn.execute("UPDATE records SET metadata=?", (json.dumps(info),))
+    damaged = state(backup)  # Still passes SQLite integrity and foreign key checks.
+    with pytest.raises(portal.IngestionError):
+        portal.copy_catalog(backup, target)
+    assert not target.exists()
+    assert state(backup) == damaged and state() == before
+
+
+@pytest.mark.parametrize("item", [
+    {"pdf_url": "https://arxiv.org/pdf/2501.12345v2"},
+    {"canonical_url": "https://arxiv.org/abs/2501.12345v2"},
+    {"version_id": "arxiv:2501.12345v2"},
+])
+def test_r5_identity_only_replay(catalog, item):
+    write(catalog, [item])
+    assert portal.ingest_all()["arxiv_raw"] == 1
+    before = state()
+    assert portal.ingest_all(refresh=True)["arxiv_raw"] == 1
+    assert state() == before
+    row, = portal.fetch_data()["data"]
+    assert row["metadata"]["raw"] == item
+    assert row["id"] == portal._make_record_id("arxiv_raw", None, str(catalog), 0)
+    assert list(analyze_papers([item])["revisions"]) == ["arxiv:2501.12345v2"]
